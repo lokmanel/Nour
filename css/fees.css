@@ -1,0 +1,71 @@
+/* ==========================================================================
+   Le mouvement des fées : elles flottent, battent des ailes, clignent des
+   yeux et lancent leur sort. Uniquement transform et opacity.
+   ========================================================================== */
+.fee { overflow: visible; animation: flotte 4.6s ease-in-out infinite; }
+@keyframes flotte { 0%, 100% { transform: translateY(4px) rotate(-.6deg); } 50% { transform: translateY(-6px) rotate(.8deg); } }
+
+.f-aile { transform-origin: 118px 160px; animation: aile 1.7s ease-in-out infinite; }
+.f-aile--bas { animation-delay: .14s; }
+@keyframes aile { 0%, 100% { transform: none; } 45% { transform: scaleX(.78) rotate(5deg); } 60% { transform: scaleX(.8) rotate(4deg); } }
+
+.f-cheveux { transform-origin: 131px 60px; animation: cheveux 4.6s ease-in-out infinite; }
+.f-cheveux--d { animation-delay: .25s; }
+@keyframes cheveux { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(2deg); } }
+.f-voile { transform-origin: 131px 172px; animation: voile 3.8s ease-in-out infinite; }
+@keyframes voile { 0%, 100% { transform: rotate(-2deg) scaleX(.98); } 50% { transform: rotate(2.500deg) scaleX(1.04); } }
+.f-jambe--g { transform-origin: 122px 194px; animation: jambe 4.6s ease-in-out infinite; }
+.f-jambe--d { transform-origin: 140px 194px; animation: jambe 4.6s -2s ease-in-out infinite; }
+@keyframes jambe { 0%, 100% { transform: rotate(-1.200deg); } 50% { transform: rotate(1.600deg); } }
+.f-bras--d { transform-origin: 149px 128px; animation: bras 4.6s ease-in-out infinite; }
+@keyframes bras { 0%, 100% { transform: rotate(3deg); } 50% { transform: rotate(-4deg); } }
+.f-tete { transform-origin: 131px 112px; animation: tete 5.400s ease-in-out infinite; }
+@keyframes tete { 0%, 100% { transform: rotate(-1.200deg); } 50% { transform: rotate(1.800deg); } }
+.f-oeil { transform-origin: 131px 84px; animation: cligne 5.200s infinite; }
+@keyframes cligne { 0%, 95%, 100% { transform: none; } 97.500% { transform: scaleY(.08); } }
+.f-sort { transform-origin: 208px 72px; animation: sort 2.300s ease-in-out infinite; }
+@keyframes sort { 0%, 100% { transform: scale(.92) rotate(-6deg); } 50% { transform: scale(1.100) rotate(8deg); } }
+
+/* Endormie : tout ralentit */
+.fee--dort, .fee--dort * { animation-duration: 7s; }
+.fee--dort .f-tete { animation: none; transform: rotate(7deg); }
+.fee--dort .f-sort { opacity: .75; }
+[data-theme=nuit] .fee { filter: brightness(.78) saturate(.85); }
+
+/* Contente : un biberon vient d'être noté */
+.joie .fee { animation: saute 1s var(--ressort); }
+.joie .f-aile { animation-duration: .32s; }
+.joie .f-bras--d { animation: lance .9s ease-in-out; }
+@keyframes saute { 0% { transform: none; } 30% { transform: translateY(-20px) rotate(-3deg); } 100% { transform: none; } }
+@keyframes lance { 0%, 100% { transform: none; } 30% { transform: rotate(24deg); } 60% { transform: rotate(-16deg); } }
+
+/* --- La grande transformation -------------------------------------------------- */
+.transfo { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 42%, #ffe3f6 0, #ff8fd0 26%, #a35cf0 62%, #4a1fa8 100%); animation: apparait .3s ease-out; }
+.transfo--sort { opacity: 0; transition: opacity .3s; }
+@keyframes apparait { from { opacity: 0; } }
+.transfo__rayons, .transfo__rubans { position: absolute; inset: 0; width: 100%; height: 100%; }
+.transfo__rayons g { transform-origin: 200px 300px; animation: toupie 16s linear infinite; }
+.transfo__fee { position: relative; width: min(80vw, 330px); aspect-ratio: 306 / 398; margin-bottom: 15vh; animation: vrille 1.42s cubic-bezier(.3, 0, .3, 1) both, revele .62s 1.42s var(--ressort) both; }
+.transfo__fee .fee { width: 100%; height: 100%; }
+/* D'abord une silhouette de lumière, sans ailes */
+.transfo:not(.transfo--douce) .transfo__fee > .fee { animation: silhouette 1.42s step-end both, flotte 3.600s 1.420s ease-in-out infinite; }
+.transfo:not(.transfo--douce) .transfo__fee .f-ailes { transform-origin: 0 0; animation: ailes-ouvrent .8s 1.44s var(--ressort) both; }
+@keyframes silhouette { 0% { filter: brightness(0) invert(1); } 100% { filter: none; } }
+@keyframes vrille { 0% { transform: translateY(34vh) rotateY(0) scale(.5); opacity: 0; } 18% { opacity: 1; } 100% { transform: rotateY(1080deg) scale(.94); } }
+@keyframes revele { from { transform: scale(.94); } to { transform: scale(1); } }
+/* Les ailes portent déjà un transform dans le SVG : on le rejoue ici en l'agrandissant. */
+@keyframes ailes-ouvrent { from { transform: translate(130px, 112px) scale(.001, .18); opacity: 0; } to { transform: translate(var(--tx), var(--ty)) scale(var(--ex), var(--ey)); opacity: 1; } }
+.ruban { stroke-dasharray: .55 1; stroke-dashoffset: .55; animation: ruban 1.700s cubic-bezier(.45, 0, .4, 1) both; }
+.ruban--1 { animation-delay: .18s; }
+@keyframes ruban { from { stroke-dashoffset: .55; } to { stroke-dashoffset: -1; } }
+.transfo__flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 44%, #fff 0 30%, #fff0 75%); opacity: 0; animation: flash .7s 1.300s ease-out; }
+@keyframes flash { 18% { opacity: .95; } 100% { opacity: 0; } }
+.transfo__mots { position: absolute; left: 20px; right: 20px; bottom: calc(9vh + var(--bas)); text-align: center; animation: entre .5s 1.600s var(--sortie) both; }
+.transfo__titre { font-size: 46px; }
+.transfo__texte { margin-top: 12px; color: #fff; font: 600 19px/1.35 Fredoka, sans-serif; text-wrap: balance; }
+.transfo--douce { background: radial-gradient(circle at 50% 42%, #5b3399, #150930 78%); }
+.transfo--douce :is(.transfo__rayons, .transfo__rubans, .transfo__flash) { display: none; }
+.transfo--douce .transfo__fee { animation: entre .5s var(--sortie) both; }
+.transfo--douce .transfo__mots { animation-delay: .15s; }
+
+[data-magie=non] .fee, [data-magie=non] .fee * { animation: none !important; }
