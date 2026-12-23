@@ -1,9 +1,10 @@
 /* ==========================================================================
    La journée en tranches : un repas, un temps d'éveil, une couche, un dodo.
    Ce fichier fait trois choses :
-   1. prevues(jour)  : la journée type de son âge, posée sur l'horloge ;
+   1. prevues(jour)  : les moments de sa journée (Réveil, Fin de matinée…). Leurs heures et leurs
+      durées ne s'affichent jamais : elles servent à nommer les tranches et à proposer une heure ;
    2. reelles(...)   : ce que vous avez noté, découpé en tranches ;
-   3. journeeEnTranches(jour) : les deux côte à côte.
+   3. journeeEnTranches(jour) : chaque tranche avec le nom de son moment.
    ========================================================================== */
 import * as store from './store.js';
 import { profil, suivi, jourActuel } from './commun.js';
@@ -114,7 +115,7 @@ export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
   return r;
 }
 
-/* --- 3. Côte à côte ------------------------------------------------------------ */
+/* --- 3. Donner un nom à chaque tranche ------------------------------------------------------------ */
 /** Associe chaque tranche réelle à la tranche prévue la plus proche, sans jamais croiser. */
 export function associer(reel, plan) {
   const SEUL = 100, n = reel.length, m = plan.length;
@@ -131,17 +132,6 @@ export function associer(reel, plan) {
     else paires.push([null, plan[--j]]);
   }
   return paires.reverse();
-}
-
-const compare = (v, de, a, marge) => (v < de - marge ? v - de : v > a + marge ? v - a : 0);
-function ecarts(r, p) {
-  if (!r || !p) return {};
-  const o = {};
-  if (r.ml && p.ml?.length && !r.repas.some((e) => e.k === 'repas')) o.repas = compare(r.ml, p.ml[0], p.ml[1], 10);
-  if (p.eveil && r.eveil !== undefined && !r.dodos[0]?.suite) { const x = compare(r.eveil, p.eveil[0] * MIN, p.eveil[1] * MIN, 10 * MIN); if (!r.eveilEnCours || x > 0) o.eveil = x; }
-  if (p.dodo && r.dodo) { const x = compare(r.dodo, p.dodo[0] * MIN, p.dodo[1] * MIN, 15 * MIN); if (!r.dort || x > 0) o.dodo = x; }
-  if (r.couches.length) o.couche = 0;
-  return o;
 }
 
 export function journeeEnTranches(k, maintenant = Date.now()) {
@@ -163,7 +153,7 @@ export function journeeEnTranches(k, maintenant = Date.now()) {
   }
   const lignes = paires.map(([r, p]) => {
     const etat = r ? (r === vive ? 'cours' : 'passe') : !auj || p.a + 45 * MIN < maintenant || (vive && p.milieu < vive.ref) ? 'vide' : 'avenir';
-    return { id: p ? `p${plan.indexOf(p)}` : r.marque ? `m${r.marque.id}` : `r${r.debut}`, reel: r, prevu: p, etat, ecarts: ecarts(r, p), nom: r?.marque?.nom || p?.nom || 'En plus' };
+    return { id: p ? `p${plan.indexOf(p)}` : r.marque ? `m${r.marque.id}` : `r${r.debut}`, reel: r, prevu: p, etat, nom: r?.marque?.nom || p?.nom || 'En plus' };
   });
   // Une journée pas encore commencée à la première note : tout ce qui précède n'est pas « manqué ».
   if (auj && !duJour.length) lignes.forEach((l) => { if (l.etat === 'vide') l.etat = 'avant'; });
@@ -175,8 +165,3 @@ export function journeeEnTranches(k, maintenant = Date.now()) {
 /* --- Mots courts --------------------------------------------------------------- */
 const serre = (m) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
 export const court = (m) => { m = Math.round(m); return m < 60 ? `${m} min` : m % 60 ? serre(m) : `${m / 60} h`; };
-export function plage([a, b]) {
-  if (a === b) return court(a);
-  if (b < 100) return `${a}–${b} min`;
-  return a % 60 || b % 60 ? `${a < 60 ? court(a) : serre(a)}–${serre(b)}` : `${a / 60}–${b / 60} h`;
-}

@@ -10,7 +10,7 @@
    `plan` = la journée type, tranche par tranche :
    [nom, repas pas avant (h), pas après (h), bib ou repas, éveil [min, max] en minutes, dodo [min, max] en minutes, conseil].
    Éveil et dodo à null : une tranche sans sieste.
-   Les heures ne s'affichent jamais : elles servent seulement à ranger ce qui est noté dans la bonne tranche.
+   Seuls le nom et le conseil s'affichent. Le reste sert à ranger ce qui est noté et à proposer une heure.
    ========================================================================== */
 
 const v = (a, b, c) => [a, b, c];

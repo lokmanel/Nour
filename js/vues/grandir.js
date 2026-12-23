@@ -3,7 +3,6 @@ import * as store from '../store.js';
 import { icone } from '../icones.js';
 import { h, s, nb, ageActuel, etape, profil } from '../commun.js';
 import { ETAPES, SIGNES, RDV, PREMIERES } from '../contenu.js';
-import { planDe, plage as duree } from '../tranches.js';
 import { ajoutMois, cle, dateCourte, dateLongue, deCle, joursEntre, age } from '../age.js';
 import { feuille, fermer, dire } from '../feuilles.js';
 import { fee } from '../fees.js';
@@ -28,7 +27,6 @@ function sonAge(ui) {
     <section class="bloc"><h2>Ce qui change</h2><div class="carte carte--soleil"><ul class="liste">${li(e.nouveau)}</ul></div></section>
     <section class="bloc"><h2>On peut</h2><div class="carte carte--oui"><ul class="liste liste--oui">${li(e.oui)}</ul></div></section>
     <section class="bloc"><h2>On évite</h2><div class="carte carte--non"><ul class="liste liste--non">${li(e.non)}</ul></div></section>
-    ${i === 0 ? `<button class="ligne ligne--carte" data-a="aller:accueil">${icone('maison')}<span><b>Sa journée type</b><small>Sur l’accueil, comparée à sa vraie journée</small></span>${icone('chevron', 'ico--p')}</button>` : `<section class="bloc"><h2>Sa journée type</h2><ol class="journee">${planDe(e).map((t) => `<li class="j--${t.quoi}"><span>${icone(t.quoi)}</span><div><b>${h(t.nom)}</b><p>${[t.eveil && `éveil ${duree(t.eveil)}`, t.dodo ? `dodo ${duree(t.dodo)}` : 'pas de dodo'].filter(Boolean).join(', ')}</p></div></li>`).join('')}</ol></section>`}
     ${e.de < 12 ? `<section class="bloc"><h2>Lire ses signaux</h2><div class="carte carte--lune"><h3>Elle a sommeil</h3><ul class="liste">${li(SIGNES.dodo)}</ul></div><div class="carte carte--soleil"><h3>C’est trop pour elle</h3><ul class="liste">${li(SIGNES.trop)}</ul><h3>Pour l’apaiser</h3><ol class="liste liste--nb">${li(SIGNES.calmer)}</ol></div></section>
     <section class="bloc"><h2>Le biberon, sans souci</h2><div class="carte"><ul class="liste">${li(SIGNES.biberon)}</ul></div></section>` : ''}
     ${e.de < 24 ? `<section class="bloc"><h2>Dormir en sécurité</h2><div class="carte carte--lune"><ul class="liste">${li(e.de < 6 ? SIGNES.securite : SIGNES.securite.slice(0, 4))}</ul></div></section>` : ''}

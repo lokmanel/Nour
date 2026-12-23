@@ -1,4 +1,4 @@
-/* La journée à votre façon : créer une tranche, la nommer, adapter la journée type. Tout est partagé entre les deux téléphones. */
+/* La journée à votre façon : créer une tranche, la nommer, choisir les moments de la journée. Tout est partagé entre les deux téléphones. */
 import * as store from '../store.js';
 import { icone } from '../icones.js';
 import { h, etape, profil } from '../commun.js';
@@ -61,21 +61,19 @@ export function nouvelle(quand, montrer) {
   });
 }
 
-/* --- Adapter la journée type ------------------------------------------------------ */
+/* --- Les moments de la journée : leurs noms et leur ordre --------------------------- */
 const ecrit = (m) => `${deux(Math.floor((m % 1440) / 60))}:${deux(m % 60)}`;
-const mi = (x) => (x ? Math.round((x[0] + x[1]) / 2 / 5) * 5 : '');
+const mi = (x) => (x ? Math.round((x[0] + x[1]) / 2 / 5) * 5 : 0);
 export function adapter() {
   const e = etape(), perso = planPerso(e), debut = (profil().debut ?? 7) * 60;
   const depuisDebut = (m) => (((Math.round(m) - debut) % 1440) + 1440) % 1440;
-  const champ = (nom, texte, v) => `<label><span>${texte}</span><input class="saisie" name="${nom}" inputmode="numeric" value="${v || ''}" placeholder="–"></label>`;
-  const ligne = (t = { nom: '', m: null, quoi: 'bib' }) => `<li class="plan" data-quoi="${t.quoi}" data-m="${t.m ?? ''}"><div class="plan__tete"><input class="saisie" name="nom" maxlength="24" value="${h(t.nom)}" placeholder="Nom de la tranche" aria-label="Nom de la tranche"><button type="button" class="rond" data-monter aria-label="Monter cette tranche">${icone('gauche')}</button><button type="button" class="rond" data-retirer aria-label="Retirer cette tranche">${icone('poubelle')}</button></div>
-      ${champ('ml', 'Lait, ml', t.ml)}${champ('eveil', 'Éveil, min', t.eveil)}${champ('dodo', 'Dodo, min', t.dodo)}</li>`;
   const depart = (perso ? perso.map((t) => ({ ...t, m: depuisDebut(+t.h.slice(0, 2) * 60 + +t.h.slice(3)) })) : planDe(e).map((t) => ({ nom: t.nom, m: depuisDebut(((t.de + (t.a < t.de ? t.a + 24 : t.a)) / 2) * 60), quoi: t.quoi, eveil: mi(t.eveil), dodo: mi(t.dodo) }))).sort((a, b) => a.m - b.m);
+  const ligne = (t, i = '') => `<li class="plan" data-i="${i}"><input class="saisie" name="nom" maxlength="24" value="${h(t?.nom)}" placeholder="Nom du moment" aria-label="Nom du moment"><button type="button" class="rond" data-monter aria-label="Monter">${icone('gauche')}</button><button type="button" class="rond" data-retirer aria-label="Retirer">${icone('poubelle')}</button></li>`;
   feuille({
-    titre: 'Votre journée type', sous: 'Dans l’ordre de sa journée', qui: 'selene',
-    contenu: `<ol class="plans">${depart.map(ligne).join('')}</ol><button type="button" class="bouton bouton--doux bouton--large" data-plus>${icone('plus')} Ajouter une tranche</button>
-      <p class="petit">Laissez une case vide quand rien n’est prévu. Quand elle passera à l’étape suivante, une nouvelle journée type de son âge prendra la suite.</p>
-      ${perso ? '<button type="button" class="lien" data-defaut>Revenir à la journée type de son âge</button>' : ''}<p class="erreur" role="alert" hidden></p><div class="feuille__pied"><button class="bouton bouton--plein" data-ok>Garder</button></div>`,
+    titre: 'Les moments de sa journée', sous: 'Leurs noms, dans l’ordre', qui: 'selene',
+    contenu: `<ol class="plans">${depart.map(ligne).join('')}</ol><button type="button" class="bouton bouton--doux bouton--large" data-plus>${icone('plus')} Ajouter un moment</button>
+      <p class="petit">Pour tous les jours de cette étape, sur vos deux téléphones.</p>
+      ${perso ? '<button type="button" class="lien" data-defaut>Revenir aux moments de son âge</button>' : ''}<p class="erreur" role="alert" hidden></p><div class="feuille__pied"><button class="bouton bouton--plein" data-ok>Garder</button></div>`,
     pret(f) {
       const ol = f.querySelector('.plans'), err = f.querySelector('.erreur');
       f.querySelector('[data-plus]').addEventListener('click', () => { ol.insertAdjacentHTML('beforeend', ligne()); ol.lastElementChild.querySelector('input').focus(); });
@@ -84,14 +82,13 @@ export function adapter() {
         if (x.target.closest('[data-retirer]')) li.remove();
         if (x.target.closest('[data-monter]')) li.previousElementSibling?.before(li);
       });
-      f.querySelector('[data-defaut]')?.addEventListener('click', () => { store.supprimer(`plan-${e.de}`); fermer(); dire('La journée type suit de nouveau son âge'); });
+      f.querySelector('[data-defaut]')?.addEventListener('click', () => { store.supprimer(`plan-${e.de}`); fermer(); dire('Les moments de son âge sont de retour'); });
       f.querySelector('[data-ok]').addEventListener('click', () => {
-        const n = (li, q, max) => { const v = parseInt(li.querySelector(`[name=${q}]`).value, 10); return v > 0 ? Math.min(v, max) : 0; };
-        const lis = [...ol.children];
-        if (!lis.length) { err.textContent = 'Gardez au moins une tranche.'; err.hidden = false; return; }
-        const ms = placer(lis.map((li) => (li.dataset.m === '' ? null : +li.dataset.m)));
-        store.regler(`plan-${e.de}`, lis.map((li, i) => ({ nom: li.querySelector('[name=nom]').value.trim() || 'Tranche', h: ecrit(ms[i] + debut), quoi: li.dataset.quoi, ml: n(li, 'ml', 400), eveil: n(li, 'eveil', 720), dodo: n(li, 'dodo', 840) })));
-        fermer(); dire('Journée type adaptée, pour vous deux');
+        const l = [...ol.children].map((li) => ({ quoi: 'bib', m: null, ...depart[li.dataset.i], nom: li.querySelector('[name=nom]').value.trim() || 'Moment' }));
+        if (!l.length) { err.textContent = 'Gardez au moins un moment.'; err.hidden = false; return; }
+        const ms = placer(l.map((t) => t.m));
+        store.regler(`plan-${e.de}`, l.map(({ m, ...t }, i) => ({ ...t, h: ecrit(ms[i] + debut) })));
+        fermer(); dire('C’est gardé, pour vous deux');
       });
     },
   });

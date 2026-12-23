@@ -1,11 +1,11 @@
-/* L'accueil : ce qui se passe maintenant, puis sa journée, tranche par tranche, prévu contre réel. */
+/* L'accueil : ce qui se passe maintenant, puis sa journée, tranche par tranche. Rien de prévu ici : seulement ce qui s'est passé. */
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { icone } from '../icones.js';
-import { h, s, nb, sonNom, ageActuel, profil, etape, suivi, bilan, jourActuel, reperesLait, TYPES } from '../commun.js';
+import { h, s, nb, sonNom, ageActuel, profil, etape, suivi, bilan, jourActuel, TYPES } from '../commun.js';
 import { hm, duree, MIN, HEURE, joursEntre, cle, ajoutMois, dateLongue, decaleCle, deCle } from '../age.js';
 import { RDV, CONSEILS, ETAPES } from '../contenu.js';
-import { journeeEnTranches, planPerso, etapeDuJour, court, plage } from '../tranches.js';
+import { journeeEnTranches, court } from '../tranches.js';
 import { rituelDuMoment, avancement } from './rituels.js';
 import { peutInstaller } from './bienvenue.js';
 
@@ -15,14 +15,8 @@ const milieu = ([a, b]) => ((a + b) / 2) * MIN;
 
 /* --- En ce moment : la tranche en cours, maillon par maillon ------------------ */
 const nomCouche = (l) => (l.length > 1 ? `${l.length} fois` : l[0].pipi && l[0].selles ? 'pipi, selles' : l[0].selles ? 'selles' : 'pipi');
-const mlPrevu = (p) => (p.quoi === 'repas' ? 'repas' : p.ml?.length ? `${[...new Set(p.ml)].join('–')} ml` : 'biberon');
 const nomRepas = (r) => (r.ml ? `${r.ml} ml` : r.repas[0]?.quoi?.slice(0, 14) || 'mangé');
 
-/** Barre d'avancement : la zone rayée est ce qui est prévu, l'étoile est maintenant. */
-function route(t, depart, zone, dire) {
-  const bout = Math.max(zone[1] + (zone[1] - depart) * 0.18, depart + 1), pos = (x) => entre(((x - depart) / (bout - depart)) * 100, 0, 100);
-  return `<div class="route" role="img" aria-label="${dire}"><span class="route__zone" style="left:${pos(zone[0])}%;right:${100 - pos(zone[1])}%"></span><span class="route__fait" style="width:${pos(t)}%"></span><span class="route__astre" style="left:${pos(t)}%">${icone('etoile')}</span></div>`;
-}
 const maille = ({ k, nom, val, sous, fait, vif, geste }) => {
   const c = `<span class="maille__o">${icone(k)}${fait ? `<i>${icone('ok')}</i>` : ''}</span><b>${nom}</b><span class="maille__v">${val}</span><small>${sous || ''}</small>`;
   const cl = `maille maille--${{ bib: 'rose', repas: 'soleil', vitd: 'soleil', couche: 'lagon', dodo: 'violet' }[k]}${fait ? ' est-fait' : ''}${vif ? ' est-vif' : ''}`;
@@ -30,34 +24,29 @@ const maille = ({ k, nom, val, sous, fait, vif, geste }) => {
 };
 
 function maintenant(j, c, su) {
-  const t = Date.now(), r = c?.reel, p = c ? c.prevu || { quoi: 'bib', eveil: etape().eveil } : j.suivante?.prevu, d = su.dernier, q = su.prochain;
-  let quoi = 'en ce moment', grand, sous = '', barre = '', bouton;
+  const t = Date.now(), r = c?.reel, p = c ? c.prevu : j.suivante?.prevu, d = su.dernier;
+  let quoi = 'en ce moment', grand, sous = '', bouton;
   const repas = p?.quoi === 'repas' ? 'repas' : 'bib', motRepas = repas === 'bib' ? 'biberon' : 'repas';
   if (su.dort) {
-    const de = r?.dodos.length ? r.dodos[r.dodos.length - 1].de : su.dort.t, z = p?.dodo && r && [de + p.dodo[0] * MIN, de + p.dodo[1] * MIN];
     quoi = 'elle dort depuis'; grand = depuis(t - su.dort.t);
-    if (z) { sous = t > z[1] ? 'Un long dodo, profitez-en' : `En général, ${plage(p.dodo)} de dodo`; barre = route(t, de, z, sous); }
     bouton = `<button class="bouton bouton--lune bouton--large" data-a="reveil">${icone('vitd')} Elle est réveillée</button>`;
   } else if (r && !r.attente) {
-    const z = p?.eveil && [r.depuis + p.eveil[0] * MIN, r.depuis + p.eveil[1] * MIN];
     quoi = 'éveillée depuis'; grand = depuis(t - r.depuis);
-    if (z) { sous = t < z[0] ? `En général, ${plage(p.eveil)} d’éveil` : t <= z[1] ? 'Guettez les bâillements, le dodo approche' : 'Elle a peut-être sommeil'; barre = route(t, r.depuis, z, sous); } else sous = 'En général, pas de sieste à ce moment-là';
     bouton = `<button class="bouton bouton--lune bouton--large" data-a="dort">${icone('dodo')} Elle s’endort</button>`;
   } else {
     if (r) { quoi = 'réveillée depuis'; grand = depuis(t - r.debut); } else grand = d ? 'Bonjour, petite fée' : 'On commence ?';
-    if (q && d && t - d.t < 14 * HEURE) { sous = t > q.a ? 'Elle a peut-être faim' : t >= q.de ? 'Elle va peut-être bientôt avoir faim' : 'Rien ne presse, guettez les signes de faim'; barre = route(t, d.t, [q.de, q.a], sous); }
-    else sous = d ? 'Notez son premier repas, sa journée se remplit toute seule.' : 'Notez son prochain biberon : sa journée se remplit toute seule.';
+    if (!r) sous = d ? 'Notez son premier repas, sa journée se remplit toute seule.' : 'Notez son prochain biberon : sa journée se remplit toute seule.';
     bouton = `<button class="bouton bouton--plein bouton--large" data-a="noter:${repas}">${icone(repas)} Noter le ${motRepas}</button>`;
   }
   const nourrie = !!r?.repas.length, dodos = r?.dodos || [];
   const mailles = [
-    maille({ k: nourrie && !r.ml ? 'repas' : repas, nom: motRepas === 'repas' ? 'Repas' : 'Biberon', fait: nourrie, val: nourrie ? nomRepas(r) : 'à venir', sous: nourrie ? hm(r.repas[0].t) : p?.ml?.length ? mlPrevu(p) : '', geste: nourrie && r.repas.length === 1 ? `corriger:${h(r.repas[0].id)}` : `noter:${repas}` }),
-    maille({ k: 'vitd', nom: 'Éveil', fait: !!dodos.length, vif: !su.dort && !!r?.eveilEnCours, val: r?.eveilEnCours ? court(Math.max(0, t - r.depuis) / MIN) : r?.eveil !== undefined ? court(r.eveil / MIN) : '…', sous: p?.eveil ? plage(p.eveil) : '' }),
-    maille({ k: 'couche', nom: 'Couche', fait: !!r?.couches.length, val: r?.couches.length ? nomCouche(r.couches) : 'à noter', sous: r?.couches.length ? hm(r.couches[r.couches.length - 1].t) : 'prévu 1', geste: 'noter:couche' }),
-    maille({ k: 'dodo', nom: 'Dodo', fait: dodos.length && !r.dort, vif: !!su.dort, val: su.dort ? court((r?.dodo ?? t - su.dort.t) / MIN) : dodos.length ? court(r.dodo / MIN) : 'à venir', sous: p?.dodo ? plage(p.dodo) : '', geste: su.dort ? 'reveil' : 'noter:dodo' }),
+    maille({ k: nourrie && !r.ml ? 'repas' : repas, nom: motRepas === 'repas' ? 'Repas' : 'Biberon', fait: nourrie, val: nourrie ? nomRepas(r) : 'à noter', sous: nourrie ? hm(r.repas[0].t) : '', geste: nourrie && r.repas.length === 1 ? `corriger:${h(r.repas[0].id)}` : `noter:${repas}` }),
+    maille({ k: 'vitd', nom: 'Éveil', fait: !!dodos.length, vif: !su.dort && !!r?.eveilEnCours, val: r?.eveilEnCours ? court(Math.max(0, t - r.depuis) / MIN) : r?.eveil !== undefined ? court(r.eveil / MIN) : '…' }),
+    maille({ k: 'couche', nom: 'Couche', fait: !!r?.couches.length, val: r?.couches.length ? nomCouche(r.couches) : 'à noter', sous: r?.couches.length ? hm(r.couches[r.couches.length - 1].t) : '', geste: 'noter:couche' }),
+    maille({ k: 'dodo', nom: 'Dodo', fait: dodos.length && !r.dort, vif: !!su.dort, val: su.dort ? court((r?.dodo ?? t - su.dort.t) / MIN) : dodos.length ? court(r.dodo / MIN) : 'à noter', sous: dodos.length ? hm(dodos[0].de) : '', geste: su.dort ? 'reveil' : 'noter:dodo' }),
   ];
   return `<section class="carte carte--mnt" aria-label="En ce moment">
-    <div class="mnt__bloc"><p class="mnt__quoi">${c ? `${h(c.nom)}, ${quoi}` : quoi[0].toUpperCase() + quoi.slice(1)}</p><p class="mnt__grand">${grand}</p>${sous ? `<p class="mnt__sous">${sous}</p>` : ''}</div>${barre}
+    <div class="mnt__bloc"><p class="mnt__quoi">${c ? `${h(c.nom)}, ${quoi}` : quoi[0].toUpperCase() + quoi.slice(1)}</p><p class="mnt__grand">${grand}</p>${sous ? `<p class="mnt__sous">${sous}</p>` : ''}</div>
     <ol class="chaine">${mailles.join('')}</ol>
     <div class="mnt__pied">${bouton}${d ? `<p class="mnt__info">Dernier biberon <b>il y a ${depuis(t - d.t)}</b>, ${d.ml} ml${d.par ? ` par ${h(d.par)}` : ''}</p>` : ''}</div></section>`;
 }
@@ -77,8 +66,6 @@ function ruban(j, b) {
       <div class="rb__h">${[0, 6, 12, 18, 24].map((x) => `<em style="left:${(x / 24) * 100}%">${(debut + x) % 24} h</em>`).join('')}</div></div>
     <p class="legende"><span><i class="cle cle--rose"></i>Repas</span><span><i class="cle cle--violet"></i>Dodo</span></p>`;
 }
-const signe = (v, dire) => `${v > 0 ? '+' : '−'}${dire(Math.abs(v))}`;
-const ec = (v, dire) => (v === undefined ? '' : v === 0 ? `<small class="ec ec--ok">${icone('ok')}<span class="sr">comme prévu</span></small>` : `<small class="ec">${signe(v, dire)}</small>`);
 const enMin = (ms) => court(ms / MIN);
 
 function ligne(l, i, j, ui) {
@@ -90,8 +77,8 @@ function ligne(l, i, j, ui) {
   const minute = (x) => Math.ceil(x / MIN) * MIN; // le champ heure s'arrête à la minute
   const dedans = (x) => Math.max(minute(r?.debut ?? 0), x); // jamais avant le début de la tranche, sinon la note partirait dans la précédente
   const plus = { [p?.quoi || 'bib']: r ? minute(r.ref) : Math.min(p.milieu, suivante ? suivante.debut - 30 * MIN : Infinity, t - 5 * MIN), couche: dedans(Math.min(base + 15 * MIN, suivante ? suivante.debut - MIN : Infinity, t)), dodo: `${dedans(Math.min(deDodo, finDodo - 20 * MIN))}:${finDodo}` };
-  const cas = (k, liste, val, e, ton) => {
-    if (liste.length) return `<button class="cs cs--${ton}" data-a="${liste.length === 1 ? `corriger:${h(liste[0].id)}` : `tranche:${l.id}`}"><b>${val}</b>${e}</button>`;
+  const cas = (k, liste, val, ton, sous = '') => {
+    if (liste.length) return `<button class="cs cs--${ton}" data-a="${liste.length === 1 ? `corriger:${h(liste[0].id)}` : `tranche:${l.id}`}"><b>${val}</b>${sous}</button>`;
     return `<button class="cs cs--vide" data-a="${etat === 'cours' ? `noter:${k}` : `ajouter:${k}:${plus[k]}`}" aria-label="Noter : ${TYPES[k].nom.toLowerCase()}, ${h(l.nom)}">${icone('plus')}</button>`;
   };
   const eveil = r?.eveil ?? (p?.dodo && !r?.coupee ? undefined : r?.eveilSansDodo); // dodo prévu mais pas noté : on ne devine pas son éveil
@@ -99,11 +86,10 @@ function ligne(l, i, j, ui) {
   const heure = r?.repas[0] || r?.marque ? hm(r.ref) : etat === 'cours' ? 'en attente' : '';
   return `<li class="tr tr--${etat}"${etat === 'cours' ? ' aria-current="true"' : ''}>
     <button class="tr__tete" data-a="tranche:${l.id}" aria-expanded="${ouvert}"><span><b>${h(l.nom)}</b></span>${heure ? `<span class="tr__h">${heure}</span>` : ''}${icone('chevron', 'ico--p')}</button>
-    <div class="tr__g">${p ? `<span class="tr__l">Prévu</span><span class="pv">${mlPrevu(p)}</span><span class="pv">${p.eveil ? plage(p.eveil) : 'éveillée'}</span><span class="pv">1</span><span class="pv">${p.dodo ? plage(p.dodo) : 'aucun'}</span>` : ''}
-      ${passe ? `<span class="tr__l">Réel</span>${cas(p?.quoi || 'bib', r?.repas || [], r ? nomRepas(r) : '', ec(l.ecarts.repas, (v) => `${v} ml`), 'rose')}
-      <span class="cs cs--soleil${eveil === undefined ? ' cs--rien' : ''}"><b>${eveil === undefined ? '–' : r.dodos[0]?.suite ? 'aucun' : enMin(eveil)}</b>${ec(l.ecarts.eveil, enMin)}</span>
-      ${cas('couche', r?.couches || [], r?.couches.length ? nomCouche(r.couches) : '', ec(l.ecarts.couche), 'lagon')}
-      ${r?.dort || r?.dodos.length || p?.dodo || !r?.eveilSansDodo ? cas('dodo', (r?.dodos || []).map((d) => d.e), r ? enMin(r.dodo) : '', r?.dort && !l.ecarts.dodo ? '<small class="ec ec--vif">en cours</small>' : ec(l.ecarts.dodo, enMin), 'violet') : '<span class="cs cs--rien"><b>aucun</b></span>'}` : ''}</div>
+    ${passe ? `<div class="tr__g">${cas(p?.quoi || 'bib', r?.repas || [], r ? nomRepas(r) : '', 'rose')}
+      <span class="cs cs--soleil${eveil === undefined ? ' cs--rien' : ''}"><b>${eveil === undefined ? '–' : r.dodos[0]?.suite ? 'aucun' : enMin(eveil)}</b></span>
+      ${cas('couche', r?.couches || [], r?.couches.length ? nomCouche(r.couches) : '', 'lagon')}
+      ${cas('dodo', (r?.dodos || []).map((d) => d.e), r ? enMin(r.dodo) : '', 'violet', r?.dort ? '<small>en cours</small>' : '')}</div>` : ''}
     ${r?.autres.length ? `<p class="tr__aussi">${r.autres.map((e) => `<button data-a="corriger:${h(e.id)}">${icone(e.k)}${e.k === 'note' ? `« ${h(e.mot?.slice(0, 60))} »` : `${TYPES[e.k]?.nom}${['temp', 'med', 'ventre', 'poids'].includes(e.k) ? ` ${h(TYPES[e.k].dire(e))}` : ''}`} <small>${hm(e.t)}</small></button>`).join('')}</p>` : ''}
     ${ouvert ? `<div class="tr__plus">${p?.mot ? `<p class="petit">${p.mot}</p>` : ''}${evs.length ? `<ol class="fil">${evs.map(evenementHtml).join('')}</ol>` : ''}
       ${r && (r.repas[0] || r.marque) ? `<button class="lien" data-a="nommer:${h(r.repas[0]?.id || '')}:${h(r.marque?.id || '')}">${icone('crayon')} ${r.plus ? 'Renommer ou supprimer' : l.nom === 'En plus' ? 'Lui donner un nom' : 'Renommer'}</button>` : ''}
@@ -111,18 +97,18 @@ function ligne(l, i, j, ui) {
 }
 
 function saJournee(j, ui) {
-  const b = bilan(j.k), auj = jourActuel(), [mini, maxi] = reperesLait(), e = etapeDuJour(j.k);
+  const b = bilan(j.k), auj = jourActuel();
   const nom = j.auj ? 'Sa journée' : j.k === decaleCle(auj, -1) ? 'Hier' : deCle(j.k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<section class="bloc bloc--jour"><div class="jour"><button class="rond" data-a="jour:${decaleCle(j.k, -1)}" aria-label="Jour précédent" ${j.k <= profil().naissance ? 'disabled' : ''}>${icone('gauche')}</button>
       <div><h2>${nom[0].toUpperCase() + nom.slice(1)}</h2><p>${dateLongue(j.k)}</p></div>
       <button class="rond" data-a="jour:${decaleCle(j.k, 1)}" aria-label="Jour suivant" ${j.auj ? 'disabled' : ''}>${icone('chevron')}</button></div>
     ${j.auj ? '' : '<button class="lien" data-a="aller:accueil">Revenir à aujourd’hui</button>'}
     <div class="carte">${ruban(j, b)}
-      <dl class="totaux"><div><dt>Lait</dt><dd>${nb(b.ml)} ml</dd><dd>repère ${mini}–${maxi}</dd></div><div><dt>Sommeil</dt><dd>${duree(b.dodo)}</dd><dd>repère ${e.sommeil}</dd></div><div><dt>Couches</dt><dd>${b.couches}</dd><dd>${b.selles ? `dont ${b.selles} selles` : 'une par tranche'}</dd></div></dl></div>
-    <div class="tranches"><div class="tranches__t" aria-hidden="true"><span></span>${[['bib', 'Repas'], ['vitd', 'Éveil'], ['couche', 'Couche'], ['dodo', 'Dodo']].map(([k, x]) => `<span>${icone(k)}${x}</span>`).join('')}</div>
+      <dl class="totaux"><div><dt>Lait</dt><dd>${nb(b.ml)} ml</dd><dd>${s(b.bibs.length, 'biberon')}</dd></div><div><dt>Sommeil</dt><dd>${duree(b.dodo)}</dd><dd>${s(b.dodos.length, 'dodo')}</dd></div><div><dt>Couches</dt><dd>${b.couches}</dd><dd>${b.selles ? `dont ${b.selles} selles` : ''}</dd></div></dl></div>
+    <div class="tranches"><div class="tranches__t" aria-hidden="true">${[['bib', 'Repas'], ['vitd', 'Éveil'], ['couche', 'Couche'], ['dodo', 'Dodo']].map(([k, x]) => `<span>${icone(k)}${x}</span>`).join('')}</div>
       <ol>${j.lignes.map((l, i) => ligne(l, i, j, ui)).join('')}</ol></div>
     <button class="bouton bouton--contour bouton--large" data-a="nouvelle">${icone('baguette')} Nouvelle tranche</button>
-    <button class="lien" data-a="adapter">${icone('crayon')} ${planPerso(etape()) ? 'Modifier votre journée type' : 'Adapter la journée type'}</button></section>`;
+    <button class="lien" data-a="adapter">${icone('crayon')} Modifier les moments de la journée</button></section>`;
 }
 
 const installation = () => (peutInstaller() ? `<button class="ligne ligne--carte ligne--lien" data-a="installer">${icone('etoile')}<span><b>Installer l’app</b><small>Son icône sur l’écran d’accueil, en un geste</small></span>${icone('chevron', 'ico--p')}</button>` : '');
