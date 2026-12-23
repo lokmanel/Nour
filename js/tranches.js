@@ -7,7 +7,7 @@
    ========================================================================== */
 import * as store from './store.js';
 import { profil, suivi, jourActuel } from './commun.js';
-import { age, deCle, debutJournee, finJournee, hm, MIN, HEURE } from './age.js';
+import { age, deCle, debutJournee, finJournee, MIN, HEURE } from './age.js';
 import { etapeDe } from './contenu.js';
 
 const MEME_REPAS = 75 * MIN; // un complément dans l'heure qui suit reste dans la même tranche
@@ -40,17 +40,34 @@ export function prevues(k) {
   }).sort((x, y) => x.milieu - y.milieu);
 }
 
+/** Chaque place garde son moment de la journée ; une tranche ajoutée prend le milieu entre ses voisines. */
+export function placer(moments) {
+  const connus = moments.filter((x) => x !== null).sort((a, b) => a - b); let n = 0;
+  const l = moments.map((x) => (x === null ? null : connus[n++]));
+  return l.map((x, i) => {
+    if (x !== null) return x;
+    let a = i, b = i; while (a >= 0 && l[a] === null) a--; while (b < l.length && l[b] === null) b++;
+    const de = a < 0 ? 0 : l[a], vers = b === l.length ? 1439 : l[b];
+    return Math.round(de + ((vers - de) * (i - a)) / (b - a));
+  });
+}
+
 /* --- 2. Ce qui s'est passé --------------------------------------------------- */
+const rang = (p) => (p.marque ? 0 : p.repas ? 1 : 2);
 export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
   const tous = store.evenements().filter((e) => e.t >= deb && e.t < fin);
   const brut = tous.filter((e) => e.k === 'dodo');
+  // Les noms donnés par les parents. `pour` : le repas nommé. `plus` : une tranche qu'ils ont créée eux-mêmes.
+  const noms = new Map(), creees = [];
+  for (const m of tous) if (m.k === 'tranche') { if (m.pour && store.lireFiche(m.pour)) noms.set(m.pour, m); else if (m.plus) creees.push(m); }
   const pts = [
+    ...creees.map((m) => ({ t: m.t, marque: m })),
     ...tous.filter((e) => e.k === 'bib' || e.k === 'repas').map((e) => ({ t: e.t, repas: e })),
     ...brut.map((e, i) => {
       const encours = !e.fin && !brut[i + 1] && maintenant - e.t < 16 * HEURE;
       return { t: e.t, dodo: { e, de: e.t, vers: e.fin || (encours ? Math.max(e.t, maintenant) : brut[i + 1]?.t ?? e.t), encours } };
     }),
-  ].sort((x, y) => x.t - y.t || (x.repas ? -1 : 1));
+  ].sort((x, y) => x.t - y.t || rang(x) - rang(y));
 
   const r = []; let c = null;
   const limite = (eveilMax + 60) * MIN; // au-delà, on ne devine plus l'heure du réveil
@@ -58,29 +75,35 @@ export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
   for (const p of pts) {
     if (p.dodo) { if (!c) ouvre(p.t); c.dodos.push(p.dodo); continue; }
     const d = c?.dodos[c.dodos.length - 1], avant = c?.repas[c.repas.length - 1];
+    const marque = p.marque || noms.get(p.repas.id);
     if (!c) ouvre(p.t);
     else if (d && p.t < d.vers) { // nourrie en dormant : le dodo se partage entre les deux tranches
       const reste = { ...d, de: p.t, suite: true };
       d.vers = p.t; d.encours = false; ouvre(p.t); c.dodos.push(reste);
     } else if (d) ouvre(p.t - d.vers <= limite ? d.vers : p.t);
-    else if (!avant || p.t - avant.t >= MEME_REPAS) ouvre(p.t);
-    c.repas.push(p.repas);
+    else if (marque?.plus || (avant ? p.t - avant.t >= MEME_REPAS : p.t - c.debut > limite)) ouvre(p.t);
+    c.marque ||= marque;
+    if (p.repas) c.repas.push(p.repas);
   }
   // Réveillée et pas encore nourrie : la tranche suivante a déjà commencé.
   const d = c?.dodos[c.dodos.length - 1];
   if (d && !d.encours && maintenant < fin && maintenant >= d.vers - 2 * MIN && maintenant - d.vers < 12 * HEURE) { ouvre(d.vers); c.attente = true; }
 
   for (const e of tous) {
-    if (e.k === 'dodo' || e.k === 'bib' || e.k === 'repas') continue;
+    if (['dodo', 'bib', 'repas', 'tranche'].includes(e.k)) continue;
     let i = r.length - 1;
     while (i > 0 && e.t < r[i].debut) i--;
     if (r[i]) (e.k === 'couche' ? r[i].couches : r[i].autres).push(e);
   }
   r.forEach((t, i) => {
-    const suivante = r[i + 1], d0 = t.dodos[0];
+    const suivante = r[i + 1], precedente = r[i - 1], d0 = t.dodos[0];
+    t.plus = !!t.marque?.plus;
+    t.coupee = !!suivante?.marque?.plus;
+    // Un biberon en plus au milieu d'un éveil ne remet pas l'éveil à zéro.
+    t.depuis = t.plus && precedente && !precedente.dodos.length ? precedente.depuis : t.debut;
     t.fin = suivante ? suivante.debut : Math.min(maintenant, fin);
     t.derniere = !suivante;
-    t.ref = t.repas[0]?.t ?? (t.attente ? maintenant : t.debut);
+    t.ref = t.repas[0]?.t ?? (t.attente ? maintenant : t.marque ? t.marque.t : t.debut);
     t.ml = t.repas.reduce((n, e) => n + (e.ml || 0), 0);
     t.dodo = t.dodos.reduce((n, x) => n + x.vers - x.de, 0);
     t.dort = t.dodos.some((x) => x.encours);
@@ -113,8 +136,7 @@ export function associer(reel, plan) {
 const compare = (v, de, a, marge) => (v < de - marge ? v - de : v > a + marge ? v - a : 0);
 function ecarts(r, p) {
   if (!r || !p) return {};
-  const o = {}, t = r.repas[0]?.t;
-  if (t) o.heure = compare(t, p.de, p.a, 15 * MIN);
+  const o = {};
   if (r.ml && p.ml?.length && !r.repas.some((e) => e.k === 'repas')) o.repas = compare(r.ml, p.ml[0], p.ml[1], 10);
   if (p.eveil && r.eveil !== undefined && !r.dodos[0]?.suite) { const x = compare(r.eveil, p.eveil[0] * MIN, p.eveil[1] * MIN, 10 * MIN); if (!r.eveilEnCours || x > 0) o.eveil = x; }
   if (p.dodo && r.dodo) { const x = compare(r.dodo, p.dodo[0] * MIN, p.dodo[1] * MIN, 15 * MIN); if (!r.dort || x > 0) o.dodo = x; }
@@ -132,9 +154,16 @@ export function journeeEnTranches(k, maintenant = Date.now()) {
   }
   const duJour = reel.filter((r) => r.ref >= a && r.ref < b);
   const vive = auj && duJour.length && duJour[duJour.length - 1].derniere && (duJour[duJour.length - 1].attente || maintenant - duJour[duJour.length - 1].ref < 14 * HEURE) ? duJour[duJour.length - 1] : null;
-  const lignes = associer(duJour, plan).map(([r, p]) => {
+  // Une tranche créée par les parents ne prend la place d'aucune tranche prévue : elle se glisse à son heure.
+  const paires = associer(duJour.filter((r) => !r.plus), plan);
+  for (const r of duJour.filter((x) => x.plus)) {
+    let i = paires.findLastIndex(([x]) => x && x.ref <= r.ref) + 1;
+    while (i < paires.length && !paires[i][0] && paires[i][1].milieu < r.ref) i++;
+    paires.splice(i, 0, [r, null]);
+  }
+  const lignes = paires.map(([r, p]) => {
     const etat = r ? (r === vive ? 'cours' : 'passe') : !auj || p.a + 45 * MIN < maintenant || (vive && p.milieu < vive.ref) ? 'vide' : 'avenir';
-    return { id: p ? `p${plan.indexOf(p)}` : `r${r.debut}`, reel: r, prevu: p, etat, ecarts: ecarts(r, p), nom: p?.nom || 'En plus' };
+    return { id: p ? `p${plan.indexOf(p)}` : r.marque ? `m${r.marque.id}` : `r${r.debut}`, reel: r, prevu: p, etat, ecarts: ecarts(r, p), nom: r?.marque?.nom || p?.nom || 'En plus' };
   });
   // Une journée pas encore commencée à la première note : tout ce qui précède n'est pas « manqué ».
   if (auj && !duJour.length) lignes.forEach((l) => { if (l.etat === 'vide') l.etat = 'avant'; });
@@ -151,6 +180,3 @@ export function plage([a, b]) {
   if (b < 100) return `${a}–${b} min`;
   return a % 60 || b % 60 ? `${a < 60 ? court(a) : serre(a)}–${serre(b)}` : `${a / 60}–${b / 60} h`;
 }
-const rond = (t) => { const p = 5 * MIN; return Math.round(t / p) * p; };
-const heure = (t) => { const x = new Date(rond(t)); return x.getMinutes() ? hm(+x) : x.getHours() ? `${x.getHours()}\u00a0h` : 'minuit'; };
-export const entreHeures = (de, a, lien = ' – ') => (a - de < 5 * MIN ? heure(de) : `${heure(de)}${lien}${heure(a)}`);

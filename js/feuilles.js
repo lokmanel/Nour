@@ -255,11 +255,11 @@ export function noter(k, e, quand, jusqua) {
 }
 
 /* --- Tout ce qu'on peut noter ------------------------------------------------------- */
-export function menu() {
+export function menu(creer) {
   feuille({
-    titre: 'Que s’est-il passé ?', qui: 'solea',
-    contenu: `<div class="gestes">${typesVisibles().map((k) => `<button type="button" class="geste geste--${TYPES[k].ton}" data-k="${k}">${icone(k)}<span>${TYPES[k].nom}</span></button>`).join('')}</div>`,
-    pret: (f) => f.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => noter(b.dataset.k))),
+    titre: 'Que s’est-il passé ?', qui: 'solea',
+    contenu: `<div class="gestes">${typesVisibles().map((k) => `<button type="button" class="geste geste--${TYPES[k].ton}" data-k="${k}">${icone(k)}<span>${TYPES[k].nom}</span></button>`).join('')}</div><button type="button" class="bouton bouton--contour bouton--large" data-creer>${icone('baguette')} Nouvelle tranche</button>`,
+    pret: (f) => { f.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => noter(b.dataset.k))); f.querySelector('[data-creer]').addEventListener('click', creer); },
   });
 }
 

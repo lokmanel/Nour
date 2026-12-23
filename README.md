@@ -6,7 +6,9 @@ Tout est écrit en HTML, CSS et JavaScript, sans étape de construction. Deux pe
 
 ## La journée, tranche par tranche
 
-L'accueil met côte à côte la journée type de son âge et la vraie journée. Une tranche, c'est un repas, un temps d'éveil, une couche et un dodo. Les notes se rangent toutes seules : un repas donné après un dodo ouvre une nouvelle tranche, un complément dans l'heure qui suit reste dans la même. La journée type s'adapte depuis l'accueil, pour les deux téléphones.
+L'accueil met côte à côte la journée type de son âge et la vraie journée. Une tranche, c'est un repas, un temps d'éveil, une couche et un dodo. Les notes se rangent toutes seules : un repas donné après un dodo ouvre une nouvelle tranche, un complément dans l'heure qui suit reste dans la même. Aucune heure prévue n'est affichée, seulement des moments (Réveil, Fin de matinée…), des durées et des quantités.
+
+« Nouvelle tranche » ajoute un moment à soi, avec le nom qu'on veut et ce qui s'y est passé. Toute tranche commencée se renomme, et la journée type s'adapte depuis l'accueil. Tout est partagé entre les deux téléphones.
 
 ## Où vont les données
 

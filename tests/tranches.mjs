@@ -1,8 +1,9 @@
 /* Le découpage en tranches. Lancer : TZ=Europe/Paris node tests/tranches.mjs */
 import assert from 'node:assert/strict';
 import * as store from '../js/store.js';
-import { prevues, reelles, journeeEnTranches, planDe, plage } from '../js/tranches.js';
+import { prevues, reelles, journeeEnTranches, planDe, plage, placer } from '../js/tranches.js';
 import { ETAPES } from '../js/contenu.js';
+import { bilan } from '../js/commun.js';
 import { MIN, HEURE } from '../js/age.js';
 const J = '2026-12-23', T = (h, m = 0, j = 23) => +new Date(2026, 11, j, h, m), VraiDate = Date;
 const a = (h, m, j) => { const n = T(h, m, j); globalThis.Date = class extends VraiDate { constructor(...x) { super(...(x.length ? x : [n])); } static now() { return n; } }; return n; };
@@ -15,7 +16,7 @@ const vue = (h, m, j) => { a(h, m, j); return journeeEnTranches(J); };
 for (const e of ETAPES) {
   const p = planDe(e), dodo = p.reduce((s, t) => s + (t.dodo ? (t.dodo[0] + t.dodo[1]) / 2 : 0), 0) / 60, [mini, maxi] = e.sommeil.match(/\d+/g).map(Number);
   assert.ok(dodo >= mini - 0.6 && dodo <= maxi + 0.6, `${e.nom} : ${dodo.toFixed(1)} h de sommeil prévues pour ${e.sommeil}`);
-  p.forEach((t) => { assert.ok(t.nom && t.mot && ['bib', 'repas'].includes(t.quoi)); if (t.eveil) assert.ok(t.eveil[0] < t.eveil[1]); });
+  p.forEach((t) => { assert.doesNotMatch(t.mot, /\d+ h\b/, 'pas d’heure prévue dans les conseils'); assert.ok(t.nom && t.mot && ['bib', 'repas'].includes(t.quoi)); if (t.eveil) assert.ok(t.eveil[0] < t.eveil[1]); });
 }
 profil();
 const p = prevues(J); assert.equal(p.length, 6); assert.deepEqual(p.map((t) => t.nom), ['Réveil', 'Fin de matinée', 'Après-midi', 'Début de soirée', 'Coucher', 'Nuit']);
@@ -33,7 +34,7 @@ assert.deepEqual(v.lignes.map((l) => l.etat), ['passe', 'passe', 'cours', 'aveni
 const [t1, t2, t3] = v.lignes.map((l) => l.reel);
 assert.equal(t1.eveil, 60 * MIN); assert.equal(t1.dodo, 130 * MIN); assert.equal(t1.couches.length, 1);
 assert.equal(t2.debut, T(10, 50)); assert.equal(t2.ml, 120); assert.equal(t2.repas.length, 2); assert.equal(t2.couches.length, 1); assert.equal(t2.eveil, 130 * MIN);
-assert.equal(v.lignes[0].ecarts.eveil, 0); assert.equal(v.lignes[1].ecarts.eveil, 55 * MIN); assert.equal(v.lignes[1].ecarts.dodo, -80 * MIN); assert.equal(v.lignes[1].ecarts.heure, 0);
+assert.equal(v.lignes[0].ecarts.eveil, 0); assert.equal(v.lignes[1].ecarts.eveil, 55 * MIN); assert.equal(v.lignes[1].ecarts.dodo, -80 * MIN); assert.equal(v.lignes[1].ecarts.heure, undefined);
 assert.equal(t3.debut, T(13, 40)); assert.ok(t3.eveilEnCours); assert.equal(t3.autres[0].k, 'bain'); assert.equal(v.cours.nom, 'Après-midi');
 
 /* Elle s'endort, puis se réveille : la tranche suivante s'ouvre toute seule */
@@ -50,6 +51,33 @@ assert.ok(!v.auj && !v.cours);
 vider(); profil(); note('bib', T(7, 30), { ml: 120 }); note('bib', T(9, 30), { ml: 60 }); note('bib', T(11, 30), { ml: 120 }); note('bib', T(19), { ml: 120 }); v = vue(19, 30);
 assert.deepEqual(v.lignes.map((l) => [l.nom, l.etat]), [['Réveil', 'passe'], ['En plus', 'passe'], ['Fin de matinée', 'passe'], ['Après-midi', 'vide'], ['Début de soirée', 'cours'], ['Coucher', 'avenir'], ['Nuit', 'avenir']]);
 assert.equal(v.lignes[0].reel.eveil, undefined); // dodo pas noté : on ne l'invente pas
+
+/* Une tranche créée par les parents, avec son nom */
+vider(); profil(); note('bib', T(7, 30), { ml: 120 }); note('dodo', T(8, 30), { fin: T(11, 0) }); note('bib', T(11, 10), { ml: 120 });
+const petit = note('bib', T(11, 50), { ml: 40 }); assert.equal(vue(12).lignes[1].reel.ml, 160); // sans tranche à part : un complément
+const m = store.poser(`${petit.id}-t`, { k: 'tranche', t: petit.t, nom: 'Petit creux', pour: petit.id, plus: 1 });
+note('couche', T(12, 5), { pipi: 1 }); note('dodo', T(12, 20), { fin: T(14, 0) }); v = vue(14, 30);
+assert.deepEqual(v.lignes.map((l) => [l.nom, l.etat]), [['Réveil', 'passe'], ['Fin de matinée', 'passe'], ['Petit creux', 'passe'], ['Après-midi', 'cours'], ['Début de soirée', 'avenir'], ['Coucher', 'avenir'], ['Nuit', 'avenir']]);
+let x = v.lignes[2].reel; assert.equal(x.ml, 40); assert.equal(x.couches.length, 1); assert.equal(x.dodo, 100 * MIN); assert.equal(x.eveil, 30 * MIN); assert.equal(v.lignes[1].reel.ml, 120); assert.equal(v.lignes[1].reel.eveilSansDodo, 50 * MIN);
+assert.equal(bilan(J).liste.length, 6); // un nom de tranche n'est pas une note
+store.poser(petit.id, { t: T(11, 40) }, { remplace: false }); assert.equal(vue(14, 30).lignes[2].reel.repas[0].t, T(11, 40)); // l'heure corrigée, le nom suit
+store.supprimer(m.id); v = vue(14, 30); assert.equal(v.lignes[1].reel.ml, 160); assert.equal(v.lignes[1].reel.dodo, 100 * MIN); // supprimée : ses notes restent
+
+/* L'éveil continue quand la tranche ajoutée tombe au milieu */
+vider(); profil(); note('bib', T(11), { ml: 120 }); const p2 = note('bib', T(11, 40), { ml: 30 }); store.poser(`${p2.id}-t`, { k: 'tranche', t: p2.t, nom: 'Encore un', pour: p2.id, plus: 1 }); v = vue(11, 55);
+assert.equal(v.cours.nom, 'Encore un'); assert.equal(v.cours.reel.depuis, T(11)); assert.equal(v.cours.reel.eveil, 15 * MIN);
+
+/* Une tranche sans biberon, remplie après coup ; un simple changement de nom */
+vider(); profil(); const b1 = note('bib', T(7, 30), { ml: 120 }); note('dodo', T(8, 30), { fin: T(9, 30) }); note('tranche', T(9, 45), { nom: 'Promenade', plus: 1 }); v = vue(12);
+x = v.lignes[1]; assert.equal(x.nom, 'Promenade'); assert.equal(x.reel.debut, T(9, 30)); assert.equal(x.reel.repas.length, 0); note('bib', T(9, 45), { ml: 50 }); v = vue(12); assert.equal(v.lignes[1].reel.ml, 50); assert.equal(v.lignes.filter((l) => l.reel).length, 2);
+store.poser(`${b1.id}-t`, { k: 'tranche', t: b1.t, nom: 'Grand réveil', pour: b1.id }); v = vue(12); assert.equal(v.lignes[0].nom, 'Grand réveil'); assert.equal(v.lignes[0].prevu.nom, 'Réveil'); assert.equal(v.lignes[0].ecarts.repas, 0);
+
+/* Créée pendant un dodo : le dodo se partage */
+vider(); profil(); note('bib', T(22, 30), { ml: 130 }); note('dodo', T(23), { fin: T(6, 0, 24) }); note('tranche', T(2, 0, 24), { nom: 'Câlin de nuit', plus: 1 }); a(9, 0, 24); v = journeeEnTranches(J);
+assert.equal(v.lignes.find((l) => l.nom === 'Câlin de nuit').reel.dodo, 4 * HEURE); assert.equal(v.lignes.reduce((s, l) => s + (l.reel?.dodo || 0), 0), 7 * HEURE);
+
+/* Placer sans heure : chaque place garde la sienne, une tranche ajoutée se met entre ses voisines */
+assert.deepEqual(placer([60, null, 300]), [60, 180, 300]); assert.deepEqual(placer([300, 60, 500]), [60, 300, 500]); assert.deepEqual(placer([null, 100]), [50, 100]); assert.deepEqual(placer([100, null, null]), [100, 546, 993]);
 
 /* Journée type adaptée par les parents */
 store.regler('plan-1', [{ nom: 'Réveil', h: '06:45', eveil: 60, dodo: 120, ml: 110 }, { nom: 'Midi', h: '12:15', eveil: 0, dodo: 0 }]);

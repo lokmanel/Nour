@@ -62,7 +62,7 @@ const echanges = async ({ a, b, rl, ok, biberon, memes, attend }) => {
   await a.waitForSelector('#lien[data-mode=ok]'); const rendus = () => rl.evs.size === 4 && [...rl.evs.values()].every((m) => m.size >= 2); for (let i = 0; i < 40 && !rendus(); i++) await a.waitForTimeout(200); assert.ok(rendus()); ok('les relais ont tout oublié : le téléphone leur redonne le carnet');
 };
 
-const quotidien = async ({ a, b, rl, lien, telephone, ok, biberon2, bibs, memes, attend }) => {
+const quotidien = async ({ a, b, rl, lien, telephone, ok, biberon2, bibs, memes, attend, texte }) => {
   await a.click('.mnt__pied [data-a="dort"]'); await attend(b, 'elle dort depuis'); await b.click('.mnt__pied [data-a="reveil"]'); await attend(a, 'réveillée depuis'); ok('dodo lancé par l’un, arrêté par l’autre, la tranche suivante s’ouvre');
 
   await b.click('.barre [data-a="aller:rituels"]'); await b.locator('.etape').first().click(); await a.click('.barre [data-a="aller:rituels"]'); await a.waitForSelector('.etape[aria-checked=true] >> text=Maman'); ok('rituel coché à deux');
@@ -70,6 +70,12 @@ const quotidien = async ({ a, b, rl, lien, telephone, ok, biberon2, bibs, memes,
   await a.evaluate(async () => { const s = await import('/js/store.js'); s.poser(s.nouvelId(), { k: 'note', t: Date.now(), mot: '<img src=x onerror="window.pirate=1">' }); }); await b.click('.barre [data-a="aller:accueil"]'); await attend(b, '<img src=x'); assert.equal(await b.evaluate(() => window.pirate), undefined); ok('un texte bizarre reste du texte');
 
   await a.click('.barre [data-a="aller:accueil"]'); await a.click('[data-a="adapter"]'); await a.waitForSelector('.est-ouvert .plan'); await a.fill('.plan >> nth=0 >> [name=nom]', 'Tout premier'); await a.click('.feuille [data-ok]'); await attend(b, 'Tout premier'); ok('journée type adaptée par l’un, partagée avec l’autre');
+
+  assert.doesNotMatch(await texte(a), /prévu \d+ h|à l’heure|plus tard|plus tôt|Prochain vers|-\d+ min/); ok('aucune heure prévue à l’écran');
+  await a.click('.barre [data-a="aller:accueil"]'); await a.click('[data-a="nouvelle"]'); await a.waitForSelector('.est-ouvert [name=nom]'); await a.fill('[name=nom]', 'Petit creux'); await a.fill('[data-lait] input', '40'); await a.click('[data-quoi=pipi]'); await a.click('.feuille [data-ok]'); await attend(b, 'Petit creux'); await attend(b, '40 ml'); ok('tranche créée et nommée par l’un, visible chez l’autre avec son biberon');
+  await b.click('.tr__tete >> text=Petit creux'); await b.click('.tr__plus >> text=Renommer ou supprimer'); await b.waitForSelector('.est-ouvert [name=nom]'); await b.fill('[name=nom]', 'Goûter surprise'); await b.click('.feuille [data-ok]'); await attend(a, 'Goûter surprise'); ok('renommée par l’autre');
+  await b.waitForSelector('.panneau', { state: 'detached' }); await b.click('.tr__plus >> text=Renommer ou supprimer'); await b.click('.est-ouvert [data-oter]'); await a.waitForFunction(() => !document.querySelector('#vue').innerText.includes('Goûter surprise')); assert.deepEqual(await bibs(a), [40, 90]); ok('supprimée : ses notes restent');
+  await a.evaluate(async () => { const s = await import('/js/store.js'); s.evenements('bib').filter((e) => e.ml === 40).forEach((e) => s.supprimer(e.id)); }); await memes(a, b, [90]);
 
   await b.goto('about:blank'); await biberon2(a, 95); await b.goto(srv.url); await b.waitForSelector('.carte--neuf >> text=Papa a noté 1 biberon (95 ml)'); await b.click('[data-a="vu"]'); await b.waitForSelector('.carte--neuf', { state: 'detached' }); await a.evaluate(async () => { const s = await import('/js/store.js'); s.evenements('bib').filter((e) => e.ml === 95).forEach((e) => s.supprimer(e.id)); }); await memes(a, b, [90]); ok('« pendant votre absence » résume ce que l’autre a noté');
 

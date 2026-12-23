@@ -68,7 +68,7 @@ export function bilan(k, maintenant = Date.now()) {
   const { debut } = profil();
   const a = debutJournee(k, debut), b = finJournee(k, debut);
   const tous = store.evenements();
-  const liste = tous.filter((e) => e.t >= a && e.t < b);
+  const liste = tous.filter((e) => TYPES[e.k] && e.t >= a && e.t < b);
   const bibs = liste.filter((e) => e.k === 'bib');
   const couches = liste.filter((e) => e.k === 'couche');
   // Un dodo laissé ouvert s'arrête au suivant ; deux dodos qui se chevauchent n'en font qu'un.

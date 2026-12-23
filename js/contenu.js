@@ -10,6 +10,7 @@
    `plan` = la journée type, tranche par tranche :
    [nom, repas pas avant (h), pas après (h), bib ou repas, éveil [min, max] en minutes, dodo [min, max] en minutes, conseil].
    Éveil et dodo à null : une tranche sans sieste.
+   Les heures ne s'affichent jamais : elles servent seulement à ranger ce qui est noté dans la bonne tranche.
    ========================================================================== */
 
 const v = (a, b, c) => [a, b, c];
@@ -61,7 +62,7 @@ export const ETAPES = [
     lait: { nb: '4 à 5', ml: '180 à 210 ml', jour: [700, 900], entre: [210, 270] },
     sommeil: '12 à 16 h', siestes: '3 à 4', eveil: [105, 150],
     nouveau: ['La diversification commence entre 4 et 6 mois, quand elle est prête et avec l’avis du médecin.', 'Elle se retourne : ne la laissez jamais seule sur la table à langer.', 'Tout va à la bouche. Rangez les petits objets.'],
-    plan: [['Réveil', 7, 7.5, 'bib', [105, 150], [60, 90], 'Réveil et câlin, puis sieste vers 9 h.'], ['Midi', 11.5, 12, 'repas', [105, 150], [90, 120], 'Quelques cuillères, puis biberon. Un seul aliment nouveau à la fois, texture lisse.'], ['Goûter', 15.5, 16, 'bib', [105, 150], [30, 45], 'Biberon et sortie. Petite sieste vers 17 h si besoin.'], ['Coucher', 19, 20, 'bib', [30, 60], [300, 480], 'Rituel, biberon, dodo entre 19 h et 20 h 30.'], ['Nuit', 3, 5, 'bib', [10, 30], [120, 180], 'Seulement si elle réclame.']],
+    plan: [['Réveil', 7, 7.5, 'bib', [105, 150], [60, 90], 'Réveil et câlin, puis première sieste.'], ['Midi', 11.5, 12, 'repas', [105, 150], [90, 120], 'Quelques cuillères, puis biberon. Un seul aliment nouveau à la fois, texture lisse.'], ['Goûter', 15.5, 16, 'bib', [105, 150], [30, 45], 'Biberon et sortie. Petite sieste si besoin.'], ['Coucher', 19, 20, 'bib', [30, 60], [300, 480], 'Rituel, biberon, puis dodo.'], ['Nuit', 3, 5, 'bib', [10, 30], [120, 180], 'Seulement si elle réclame.']],
     oui: ['Goûter un légume ou un fruit cuit, mixé, à la cuillère', 'Introduire tôt les allergènes (œuf bien cuit, arachide en poudre ou purée, laitages), un par un', 'Ajouter un peu d’huile de colza, de noix ou d’olive dans la purée', 'Jeux au sol, de quoi rouler et attraper', 'Lire un imagier ensemble'],
     non: ['Miel avant 1 an : risque de botulisme', 'Sel et sucre ajoutés', 'Lait de vache ou boissons végétales à la place de son lait', 'Biberon ou cuillère forcés', 'Deux aliments allergènes nouveaux le même jour', 'Écrans pendant les repas'],
   },
@@ -71,7 +72,7 @@ export const ETAPES = [
     lait: { nb: '3 à 4', ml: '210 à 240 ml', jour: [500, 800], entre: [240, 300] },
     sommeil: '12 à 16 h', siestes: '2 à 3', eveil: [135, 195],
     nouveau: ['Elle peut pleurer quand vous sortez : la peur de la séparation est normale.', 'Son lait reste la base : au moins 500 ml par jour jusqu’à 1 an.', 'Les premières dents arrivent souvent. Brossage doux dès la première.'],
-    plan: [['Réveil', 7, 7.5, 'bib', [135, 195], [60, 90], 'Biberon, jeux au sol, puis sieste vers 9 h 30.'], ['Midi', 12, 12.5, 'repas', [135, 195], [90, 120], 'Légumes, un peu de protéines (une fois par jour, toute petite quantité), fruit. Puis sieste.'], ['Goûter', 16, 16.5, 'bib', null, null, 'Lait et fruit, puis on joue.'], ['Soir', 18.5, 19.5, 'repas', [60, 90], [600, 690], 'Petit dîner, rituel, biberon, dodo vers 19 h 30.']],
+    plan: [['Réveil', 7, 7.5, 'bib', [135, 195], [60, 90], 'Biberon, jeux au sol, puis sieste.'], ['Midi', 12, 12.5, 'repas', [135, 195], [90, 120], 'Légumes, un peu de protéines (une fois par jour, toute petite quantité), fruit. Puis sieste.'], ['Goûter', 16, 16.5, 'bib', null, null, 'Lait et fruit, puis on joue.'], ['Soir', 18.5, 19.5, 'repas', [60, 90], [600, 690], 'Petit dîner, rituel, biberon, puis dodo.']],
     oui: ['Des textures un peu moins lisses à partir de 6–8 mois', 'De l’eau au verre pendant les repas', 'Le jeu de coucou-caché : partir, puis revenir', 'La laisser au sol, libre de ses mouvements', 'Sécuriser prises, escaliers, produits ménagers'],
     non: ['Miel, sel et sucre ajoutés', 'Aliments ronds et durs : raisin entier, noix, cacahuètes entières', 'Trotteur', 'La laisser seule dans le bain, même dix secondes', 'Partir en cachette : dites au revoir'],
   },
@@ -81,7 +82,7 @@ export const ETAPES = [
     lait: { nb: '2 à 3', ml: '210 à 240 ml', jour: [500, 750], entre: [270, 360] },
     sommeil: '12 à 16 h', siestes: '2', eveil: [165, 240],
     nouveau: ['Elle pointe du doigt : nommez ce qu’elle montre.', 'Elle se met debout en se tenant.', 'Elle mange avec les doigts, et partout : c’est un apprentissage.'],
-    plan: [['Réveil', 7, 7.5, 'bib', [165, 240], [60, 90], 'Biberon et jeux, puis sieste vers 9 h 30.'], ['Midi', 12, 12.5, 'repas', [165, 240], [75, 120], 'Déjeuner complet : petits morceaux très fondants. Puis sieste.'], ['Goûter', 16, 16.5, 'repas', null, null, 'Goûter, puis on bouge.'], ['Soir', 18.5, 19.5, 'repas', [60, 90], [600, 690], 'Dîner, rituel, biberon, une histoire courte, dodo.']],
+    plan: [['Réveil', 7, 7.5, 'bib', [165, 240], [60, 90], 'Biberon et jeux, puis sieste.'], ['Midi', 12, 12.5, 'repas', [165, 240], [75, 120], 'Déjeuner complet : petits morceaux très fondants. Puis sieste.'], ['Goûter', 16, 16.5, 'repas', null, null, 'Goûter, puis on bouge.'], ['Soir', 18.5, 19.5, 'repas', [60, 90], [600, 690], 'Dîner, rituel, biberon, une histoire courte, dodo.']],
     oui: ['Petits morceaux fondants sous vos yeux', 'Bravo, au revoir, marionnettes', 'Jeux d’empilement et de boîtes', 'Pieds nus à la maison', 'Livres en carton à manipuler'],
     non: ['Miel jusqu’à 1 an révolu', 'La faire marcher en la tenant par les mains à longueur de journée', 'Lui dire « non » pour tout : aménagez plutôt l’espace', 'Oreiller, couette ou doudou volumineux dans le lit'],
   },
@@ -91,7 +92,7 @@ export const ETAPES = [
     lait: { nb: '2', ml: '200 à 250 ml', jour: [400, 600], entre: [300, 600] },
     sommeil: '11 à 14 h', siestes: '1 à 2', eveil: [210, 300],
     nouveau: ['Elle mange comme vous, en petits morceaux, sans resaler.', 'Les premiers pas viennent entre 10 et 18 mois.', 'Elle passe peu à peu à une seule sieste.'],
-    plan: [['Petit déjeuner', 7, 7.5, 'repas', null, null, 'Lait et tartine, puis jeu et sortie.'], ['Midi', 12, 12.5, 'repas', [45, 75], [90, 150], 'Déjeuner en famille, puis grande sieste.'], ['Goûter', 16, 16.5, 'repas', null, null, 'Goûter et parc.'], ['Soir', 18.75, 19.5, 'repas', [45, 75], [600, 690], 'Dîner, bain, histoire, dodo vers 20 h.']],
+    plan: [['Petit déjeuner', 7, 7.5, 'repas', null, null, 'Lait et tartine, puis jeu et sortie.'], ['Midi', 12, 12.5, 'repas', [45, 75], [90, 150], 'Déjeuner en famille, puis grande sieste.'], ['Goûter', 16, 16.5, 'repas', null, null, 'Goûter et parc.'], ['Soir', 18.75, 19.5, 'repas', [45, 75], [600, 690], 'Dîner, bain, histoire, puis dodo.']],
     oui: ['La laisser manger seule', 'Nommer les objets et les émotions', 'Jeux d’eau, sable, transvasement', 'Des choix simples : le bleu ou le rouge ?', 'La même histoire dix fois : elle adore'],
     non: ['Écrans avant 3 ans, sauf un appel vidéo avec la famille', 'Fruits à coque entiers et aliments ronds et durs', 'Forcer à goûter ou à finir', 'Comparer avec les autres bébés'],
   },

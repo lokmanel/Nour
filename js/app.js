@@ -3,7 +3,7 @@
    ========================================================================== */
 import * as store from './store.js';
 import * as sync from './sync.js';
-import { cle, joursEntre } from './age.js';
+import { cle, joursEntre, journee, debutJournee } from './age.js';
 import { fee } from './fees.js';
 import { h, sonNom, ageActuel, etape, look, profil, suivi, jourActuel, TYPES } from './commun.js';
 import { ETAPES } from './contenu.js';
@@ -11,7 +11,7 @@ import { preparer, paillettes, paillettesSur, envol, transformation, reduit } fr
 import { noter, menu, urgence, endormir, reveiller, dire, surNote, feuilleOuverte } from './feuilles.js';
 import { accueil, resumeMedecin } from './vues/accueil.js';
 import { semaine } from './vues/semaine.js';
-import { adapter } from './vues/journee.js';
+import { adapter, nommer, nouvelle } from './vues/journee.js';
 import { rituels, cocher, editerRituel, editerTexte } from './vues/rituels.js';
 import { grandir, dateRdv, editerPremiere } from './vues/grandir.js';
 import { reglages, inviter, etatSync, lireLocal } from './vues/reglages.js';
@@ -78,10 +78,11 @@ function aller(vue, detail) {
 /* --- Gestes ------------------------------------------------------------------- */
 let cible = null; // le bouton touché
 const gestes = {
-  aller, noter: (k) => noter(k), menu, urgence, inviter: () => inviter(), installer: () => installerIci(), adapter: () => adapter(), reglages: () => reglages(() => { rendre(); }),
+  aller, noter: (k) => noter(k), menu: () => menu(() => gestes.nouvelle()), urgence, inviter: () => inviter(), installer: () => installerIci(), adapter: () => adapter(), reglages: () => reglages(() => { rendre(); }),
   dort: () => endormir(), reveil: () => { const d = suivi().dort; if (d) reveiller(d); },
   corriger: (id) => { const e = store.lireFiche(id); if (e) noter(e.k, e); },
   vu: () => { paillettesSur(cible, 10); ui.neuf = []; vuMaintenant(); rendre(); },
+  nouvelle: () => nouvelle(ui.jour ? debutJournee(ui.jour, profil().debut) + 6 * 3600000 : 0, montrer), nommer: (pour, id, plus) => nommer(pour, id, !!plus),
   ajouter: (k, t, fin) => noter(k, null, +t, fin ? +fin : undefined),
   tranche: (id) => { ui.tranche = ui.tranche === id ? null : id; rendre(); },
   jour: (k) => { if (ui.vue !== 'accueil') aller('accueil'); ui.jour = k === jourActuel() ? null : k; ui.tranche = null; rendre(true); },
@@ -94,6 +95,13 @@ const gestes = {
   medecin: async () => { const t = resumeMedecin(); try { if (navigator.share) await navigator.share({ title: 'Résumé', text: t }); else { await navigator.clipboard.writeText(t); dire('Résumé copié'); } } catch { /* fermé */ } },
   fee: () => transformation({ look: look(), titre: etape().nom, texte: etape().accroche }),
 };
+/** Ouvre une tranche qu'on vient de créer, au bon jour. */
+function montrer(m) {
+  const k = journee(m.t, profil().debut);
+  if (ui.vue !== 'accueil') aller('accueil');
+  ui.jour = k === jourActuel() ? null : k; ui.tranche = `m${m.id}`; rendre();
+  $(`[data-a="tranche:${ui.tranche}"]`)?.closest('li').scrollIntoView({ block: 'center', behavior: reduit() ? 'auto' : 'smooth' });
+}
 document.addEventListener('click', (e) => {
   const b = e.target.closest('#app [data-a]'); if (!b || b.disabled) return;
   const [nom, ...args] = b.dataset.a.split(':');
