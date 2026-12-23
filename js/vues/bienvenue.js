@@ -7,6 +7,12 @@ import { cle, age } from '../age.js';
 
 const iOS = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installee = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+/* Android et ordinateur : le navigateur prévient quand il sait installer l'app d'un seul geste. */
+let invite = null;
+let quandInstallable = () => {};
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invite = e; quandInstallable(); });
+const GESTE = 'Touchez <b>Partager</b> (parfois rangé derrière <b>•••</b>), puis <b>Sur l’écran d’accueil</b>. Ouvrez ensuite l’icône Petite Fée.';
+const LOGO = '<img class="bv__logo" src="icones/icone-192.png" width="84" height="84" alt="">';
 
 export function bienvenue(zone, fini) {
   let code = sync.lireCode(location.hash);
@@ -17,7 +23,11 @@ export function bienvenue(zone, fini) {
   const vers = (html, brancher) => { carte.innerHTML = html; carte.animate?.([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.23,1,.32,1)' }); brancher(carte); };
 
   const accueil = () => vers(`<h1>Petite Fée</h1><p>Le carnet de votre fille, à deux : biberons, dodos, couches, et les conseils de son âge.</p>
-      <button class="bouton bouton--plein bouton--large" data-go>Commencer</button><button class="lien" data-code>J’ai reçu un lien</button>`, (c) => {
+      <button class="bouton bouton--plein bouton--large" data-installer hidden>Installer l’app</button><button class="bouton bouton--plein bouton--large" data-go>Commencer</button><button class="lien" data-code>J’ai reçu un lien</button>`, (c) => {
+    const b = c.querySelector('[data-installer]'), go = c.querySelector('[data-go]');
+    const montrer = () => { b.hidden = !invite; go.classList.toggle('bouton--plein', !invite); go.classList.toggle('bouton--doux', !!invite); };
+    quandInstallable = montrer; montrer();
+    b.onclick = async () => { const e = invite; invite = null; await e.prompt(); montrer(); };
     c.querySelector('[data-go]').onclick = () => qui(elle);
     c.querySelector('[data-code]').onclick = coller;
   });
@@ -47,11 +57,13 @@ export function bienvenue(zone, fini) {
     } catch (e) { c.innerHTML = `<h1>Ça n’a pas marché</h1><p class="erreur">${h(e.message)}</p><button class="bouton bouton--plein bouton--large">Réessayer</button><button class="lien">Utiliser un autre lien</button>`; const [a, b] = c.querySelectorAll('button'); a.onclick = rejoindre; b.onclick = coller; }
   });
   /* iPhone : l'icône d'accueil a sa propre mémoire. Sans manifeste, elle garde l'adresse, donc l'invitation. */
-  const installer = () => { document.querySelector('link[rel=manifest]')?.remove(); vers(`<h1>Une app, une vraie</h1><p>Touchez <b>Partager</b>, puis <b>Sur l’écran d’accueil</b>. Ouvrez ensuite l’icône Petite Fée.</p><button class="bouton bouton--doux bouton--large" data-copier>Copier le lien, au cas où</button><button class="lien" data-go>Rester dans Safari</button>`, (c) => { c.querySelector('[data-copier]').onclick = async (e) => { try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'Lien copié'; } catch { /* */ } }; c.querySelector('[data-go]').onclick = () => qui(rejoindre); }); };
+  const installer = () => { document.querySelector('link[rel=manifest]')?.remove(); vers(`${LOGO}<h1>Une app, une vraie</h1><p>${GESTE}</p><button class="bouton bouton--doux bouton--large" data-copier>Copier le lien, au cas où</button><button class="lien" data-go>Rester dans Safari</button>`, (c) => { c.querySelector('[data-copier]').onclick = async (e) => { try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'Lien copié'; } catch { /* */ } }; c.querySelector('[data-go]').onclick = () => qui(rejoindre); }); };
+  const installerDAbord = () => vers(`${LOGO}<h1>Installez l’app</h1><p>${GESTE}</p><p class="petit">À faire avant de commencer : l’icône garde son propre carnet, séparé de cette page.</p><button class="lien" data-go>Continuer sans installer</button>`, (c) => { c.querySelector('[data-go]').onclick = accueil; });
 
   const terminer = () => { zone.classList.add('part'); setTimeout(() => { zone.hidden = true; zone.innerHTML = ''; zone.classList.remove('part'); }, 300); fini(); };
   if (code && store.reglage('profil') && sync.estConnecte()) { history.replaceState(null, '', location.pathname); terminer(); }
   else if (code && iOS && !installee) installer();
   else if (code) qui(rejoindre);
+  else if (iOS && !installee && !store.reglage('profil')) installerDAbord();
   else accueil();
 }

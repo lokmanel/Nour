@@ -16,9 +16,12 @@ Ce dépôt public ne contient que l'app, **aucune donnée**. Le carnet vit sur c
 
 ## Mise en route
 
-1. Ouvrir l'app et répondre aux trois questions.
-2. Réglages, « Relier les deux téléphones » : l'app guide pas à pas (dépôt privé, clé, lien d'invitation).
-3. Sur chaque téléphone : « Partager », puis « Sur l'écran d'accueil ».
+L'app est en ligne : https://lokmanel.github.io/Nour/
+
+1. L'ouvrir sur le téléphone et l'installer : « Partager », puis « Sur l'écran d'accueil » (iPhone), ou « Installer l'app » (Android). Sur iPhone, l'installer avant de commencer : l'icône a sa propre mémoire.
+2. Ouvrir l'icône et répondre aux trois questions.
+3. Réglages, « Relier les deux téléphones » : l'app guide pas à pas (dépôt privé, clé, lien d'invitation).
+4. Envoyer le lien d'invitation à l'autre parent, qui installe l'app à son tour.
 
 ## Modifier
 
