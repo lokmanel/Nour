@@ -1,7 +1,7 @@
 /* L'app s'ouvre même sans réseau. Réseau d'abord (toujours la dernière version), copie gardée sinon. */
-const CACHE = 'petite-fee-5';
+const CACHE = 'petite-fee-6';
 const COQUE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/fees.css', 'fonts/bagel-fat-one.woff2', 'fonts/fredoka.woff2', 'fonts/nunito.woff2', 'icones/icone.svg', 'icones/icone-180.png', 'icones/icone-192.png',
-  ...['app', 'store', 'sync', 'age', 'contenu', 'commun', 'fees', 'magie', 'icones', 'feuilles', 'tranches', 'tiers/secp256k1', 'tiers/qr', 'vues/accueil', 'vues/semaine', 'vues/journee', 'vues/rituels', 'vues/grandir', 'vues/reglages', 'vues/bienvenue'].map((f) => `js/${f}.js`)];
+  ...['app', 'store', 'sync', 'age', 'contenu', 'commun', 'fees', 'magie', 'icones', 'feuilles', 'tranches', 'tiers/secp256k1', 'tiers/qr', 'vues/accueil', 'vues/rythme', 'vues/tranche', 'vues/journee', 'vues/rituels', 'vues/eveil', 'vues/reglages', 'vues/bienvenue'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(COQUE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k.startsWith('petite-fee-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

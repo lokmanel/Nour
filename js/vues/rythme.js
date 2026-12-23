@@ -1,4 +1,4 @@
-/* La semaine : les courbes, les jours passés et ce que disent les notes. */
+/* Rythme : ses 7 derniers jours, les courbes, les jours passés et ce que disent les notes. */
 import { icone } from '../icones.js';
 import { s, nb, bilan, derniersJours, jourActuel, observations, reperesLait } from '../commun.js';
 import { HEURE, dateLongue, deCle, duree } from '../age.js';
@@ -19,9 +19,9 @@ function colonnes({ titre, jours, val, dire, ton, cle, choisi, repere, echelle, 
     </svg>${repere ? `<p class="petit">Pointillés : ${dire(repere)}, le bas de votre repère.</p>` : ''}</figure>`;
 }
 
-export function semaine(ui) {
+export function rythme(ui) {
   const auj = jourActuel(), sem = derniersJours(7, auj).map((j) => bilan(j)), obs = observations();
-  const tete = '<h2 class="titre-vue">Sa semaine</h2>';
+  const tete = '<h2 class="titre-vue">Son rythme</h2>';
   if (!sem.some((x) => x.liste.length)) return `${tete}<div class="carte vide"><p>Les courbes arrivent dès les premières notes.</p><button class="bouton bouton--doux" data-a="menu">Noter quelque chose</button></div>`;
   return `${tete}<div class="carte">
       ${colonnes({ titre: 'Lait par jour', jours: sem, val: (x) => x.ml, dire: (v) => `${nb(v)} ml`, ton: 'rose', cle: 'lait', choisi: ui.graph?.lait || auj, repere: reperesLait()[0], echelle: 800, unite: (g) => g })}

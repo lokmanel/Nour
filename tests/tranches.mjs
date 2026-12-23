@@ -1,7 +1,7 @@
 /* Le découpage en tranches. Lancer : TZ=Europe/Paris node tests/tranches.mjs */
 import assert from 'node:assert/strict';
 import * as store from '../js/store.js';
-import { prevues, reelles, journeeEnTranches, planDe, placer } from '../js/tranches.js';
+import { prevues, journeeEnTranches, planDe, placer, placeDans, bonJour, trancheDe } from '../js/tranches.js';
 import { ETAPES } from '../js/contenu.js';
 import { bilan } from '../js/commun.js';
 import { MIN, HEURE } from '../js/age.js';
@@ -81,4 +81,34 @@ assert.deepEqual(placer([60, null, 300]), [60, 180, 300]); assert.deepEqual(plac
 /* Journée type adaptée par les parents */
 store.regler('plan-1', [{ nom: 'Réveil', h: '06:45', eveil: 60, dodo: 120, ml: 110 }, { nom: 'Midi', h: '12:15', eveil: 0, dodo: 0 }]);
 const q = prevues(J); assert.equal(q.length, 2); assert.equal(q[0].nom, 'Midi'); assert.equal(q[1].milieu, T(6, 45, 24)); assert.deepEqual(q[1].dodo, [90, 150]); assert.equal(q[0].dodo, null);
+store.supprimer('plan-1');
+
+/* Ce que vous mettez dans une tranche y reste, à n'importe quelle heure */
+const L = (nom) => v.lignes.find((l) => l.nom === nom), dans = (nom) => placeDans(L(nom), J), quoi = (nom) => L(nom).notes.map((e) => e.k).join();
+vider(); profil(); note('bib', T(21, 40), { ml: 90 }); note('dodo', T(22, 30)); v = vue(22, 34); assert.equal(v.cours.nom, 'Coucher'); assert.equal(L('Nuit').etat, 'avenir');
+assert.equal(dans('Nuit'), `${J}:Nuit`);
+note('temp', T(22, 34), { c: 37.2, dans: dans('Nuit') }); v = vue(22, 35); // un mot, une mesure : la nuit n'a pas commencé pour autant
+assert.equal(quoi('Nuit'), 'temp'); assert.equal(v.cours.nom, 'Coucher'); assert.ok(v.cours.reel.dort); assert.equal(v.lignes.length, 6);
+note('couche', T(22, 40), { pipi: 1, dans: dans('Nuit') }); v = vue(22, 50); // une couche la fait commencer, et le dodo se partage
+assert.equal(v.cours.nom, 'Nuit'); assert.equal(quoi('Nuit'), 'dodo,temp,couche'); assert.equal(L('Coucher').reel.dodo, 10 * MIN); assert.equal(L('Nuit').reel.dodo, 10 * MIN); assert.equal(quoi('Coucher'), 'bib,dodo');
+note('bib', T(1, 0, 24), { ml: 60, dans: dans('Nuit') }); note('bib', T(4, 30, 24), { ml: 80, dans: dans('Nuit') }); a(5, 0, 24); v = journeeEnTranches(J); // deux biberons dans la même nuit
+assert.equal(L('Nuit').reel.ml, 140); assert.equal(v.lignes.length, 6); assert.equal(v.lignes.filter((l) => l.reel).length, 2); assert.equal(L('Coucher').reel.ml, 90);
+
+/* Dans une tranche déjà remplie : l'heure ne compte plus, la place si */
+vider(); profil(); const b2 = note('bib', T(7, 30), { ml: 120 }); note('dodo', T(8, 30), { fin: T(10) }); note('bib', T(11, 10), { ml: 100 }); note('dodo', T(12), { fin: T(13) }); v = vue(15);
+assert.equal(dans('Réveil'), `=${b2.id}`); note('couche', T(14, 50), { pipi: 1, dans: dans('Réveil') }); note('bib', T(8, 0), { ml: 20, dans: dans('Réveil') }); note('bib', T(6, 59), { ml: 5, dans: dans('Réveil') }); v = vue(15);
+assert.equal(quoi('Réveil'), 'bib,bib,bib,dodo,couche'); assert.equal(L('Réveil').reel.ml, 145); assert.equal(L('Fin de matinée').reel.ml, 100); assert.equal(v.cours.nom, 'Après-midi'); assert.ok(v.cours.reel.attente);
+const apres = note('bib', T(15, 5), { ml: 110, dans: dans('Après-midi') }); v = vue(15, 10); assert.equal(v.cours.nom, 'Après-midi'); assert.equal(v.cours.reel.debut, T(13)); // l'éveil part toujours du réveil
+store.supprimer(b2.id); v = vue(15, 10); assert.equal(v.lignes.flatMap((l) => l.notes).length + journeeEnTranches('2026-12-22').lignes.flatMap((l) => l.notes).length, 7); // la note qui servait de repère est partie : les autres se rangent à leur heure
+store.poser(apres.id, { dans: `${J}:Nuit` }, { remplace: false }); v = vue(15, 10); assert.ok(quoi('Nuit').includes('bib')); assert.equal(trancheDe(store.lireFiche(apres.id)).l.nom, 'Nuit');
+
+/* Un biberon rangé dans une tranche plus tardive : la suivante garde sa place */
+vider(); profil(); note('bib', T(20), { ml: 90, dans: `${J}:Nuit` }); note('bib', T(22, 30), { ml: 120 }); v = vue(23); assert.deepEqual(v.lignes.filter((l) => l.reel).map((l) => [l.nom, l.reel.ml]), [['Coucher', 120], ['Nuit', 90]]);
+
+/* Dans une tranche créée ; dans un moment qui a changé de nom ; la nuit racontée le lendemain matin */
+vider(); profil(); note('bib', T(11), { ml: 120 }); const cr = note('tranche', T(12), { nom: 'Chez mamie', plus: 1 }); v = vue(12, 30); assert.equal(dans('Chez mamie'), `=${cr.id}`); note('bib', T(14, 30), { ml: 50, dans: dans('Chez mamie') }); note('bain', T(18), { dans: dans('Chez mamie') }); v = vue(18, 5); assert.equal(quoi('Chez mamie'), 'bib,bain');
+store.supprimer(cr.id); v = vue(18, 5); assert.equal(v.lignes.flatMap((l) => l.notes).length, 3);
+note('note', T(18), { mot: 'x', dans: `${J}:Ancien nom` }); v = vue(18, 5); assert.equal(quoi('Ancien nom'), 'note'); assert.equal(dans('Ancien nom'), `${J}:Ancien nom`);
+assert.equal(bonJour('2026-12-24:Nuit', T(3, 0, 24)), `${J}:Nuit`); assert.equal(bonJour(`${J}:Nuit`, T(7, 10, 24)), `${J}:Nuit`); assert.equal(bonJour('=x', T(3)), '=x');
+const c1 = note('note', T(9), { mot: 'a' }), c2 = note('note', T(9), { mot: 'b', dans: `=${c1.id}` }); store.poser(c1.id, { dans: `=${c2.id}` }, { remplace: false }); vue(18, 5); // deux notes qui se renvoient l'une à l'autre : rien ne se bloque
 console.log('Tranches : tout passe.');

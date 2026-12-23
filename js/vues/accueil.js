@@ -2,21 +2,16 @@
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { icone } from '../icones.js';
-import { h, s, nb, sonNom, ageActuel, profil, etape, suivi, bilan, jourActuel, TYPES } from '../commun.js';
-import { hm, duree, MIN, HEURE, joursEntre, cle, ajoutMois, dateLongue, decaleCle, deCle } from '../age.js';
-import { RDV, CONSEILS, ETAPES } from '../contenu.js';
+import { h, s, nb, sonNom, ageActuel, profil, suivi, bilan, jourActuel, TYPES } from '../commun.js';
+import { hm, duree, MIN, HEURE, dateLongue, decaleCle, deCle } from '../age.js';
 import { journeeEnTranches, court } from '../tranches.js';
 import { rituelDuMoment, avancement } from './rituels.js';
 import { peutInstaller } from './bienvenue.js';
+import { ligneHtml, nomCouche, nomRepas } from './tranche.js';
 
-const entre = (v, a, b) => Math.max(a, Math.min(b, v));
 const depuis = (ms) => (ms < MIN ? 'un instant' : duree(ms));
-const milieu = ([a, b]) => ((a + b) / 2) * MIN;
 
 /* --- En ce moment : la tranche en cours, maillon par maillon ------------------ */
-const nomCouche = (l) => (l.length > 1 ? `${l.length} fois` : l[0].pipi && l[0].selles ? 'pipi, selles' : l[0].selles ? 'selles' : 'pipi');
-const nomRepas = (r) => (r.ml ? `${r.ml} ml` : r.repas[0]?.quoi?.slice(0, 14) || 'mangé');
-
 const maille = ({ k, nom, val, sous, fait, vif, geste }) => {
   const c = `<span class="maille__o">${icone(k)}${fait ? `<i>${icone('ok')}</i>` : ''}</span><b>${nom}</b><span class="maille__v">${val}</span><small>${sous || ''}</small>`;
   const cl = `maille maille--${{ bib: 'rose', repas: 'soleil', vitd: 'soleil', couche: 'lagon', dodo: 'violet' }[k]}${fait ? ' est-fait' : ''}${vif ? ' est-vif' : ''}`;
@@ -58,55 +53,17 @@ function trancheVive(j) {
 }
 
 /* --- Sa journée, tranche par tranche ---------------------------------------------------- */
-function ruban(j, b) {
-  const pc = (t) => entre(((t - j.a) / (j.b - j.a)) * 100, 0, 100), bout = (de, vers, cl) => (vers > j.a && de < j.b ? `<i class="${cl}" style="left:${pc(de)}%;width:${pc(vers) - pc(de)}%"></i>` : '');
-  const { debut } = profil(), t = Date.now(), la = t > j.a && t < j.b ? `<i class="rb__la" style="left:${pc(t)}%"></i>` : '';
-  const reel = b.dodos.map((d) => bout(d.de, d.vers, 'rb__dodo')).join('') + b.liste.filter((e) => e.k === 'bib' || e.k === 'repas').map((e) => `<i class="rb__bib" style="left:${pc(e.t)}%"></i>`).join('');
-  return `<div class="rb" role="img" aria-label="${s(b.bibs.length, 'biberon')} et ${duree(b.dodo)} de sommeil."><div class="rb__p">${reel}${la}</div>
-      <div class="rb__h">${[0, 6, 12, 18, 24].map((x) => `<em style="left:${(x / 24) * 100}%">${(debut + x) % 24} h</em>`).join('')}</div></div>
-    <p class="legende"><span><i class="cle cle--rose"></i>Repas</span><span><i class="cle cle--violet"></i>Dodo</span></p>`;
-}
-const enMin = (ms) => court(ms / MIN);
-
-function ligne(l, i, j, ui) {
-  const { reel: r, prevu: p, etat } = l, t = Date.now(), ouvert = ui.tranche === l.id, passe = etat !== 'avenir';
-  const suivante = j.lignes.slice(i + 1).find((x) => x.reel)?.reel;
-  // Heures proposées pour compléter une case vide d'une tranche passée.
-  const base = Math.min(r?.repas[0]?.t ?? r?.debut ?? p.milieu, t - 5 * MIN), deDodo = (r?.debut ?? base) + milieu(p?.eveil || [45, 75]);
-  const finDodo = Math.min(suivante ? suivante.debut : Infinity, deDodo + milieu(p?.dodo || [45, 75]), t);
-  const minute = (x) => Math.ceil(x / MIN) * MIN; // le champ heure s'arrête à la minute
-  const dedans = (x) => Math.max(minute(r?.debut ?? 0), x); // jamais avant le début de la tranche, sinon la note partirait dans la précédente
-  const plus = { [p?.quoi || 'bib']: r ? minute(r.ref) : Math.min(p.milieu, suivante ? suivante.debut - 30 * MIN : Infinity, t - 5 * MIN), couche: dedans(Math.min(base + 15 * MIN, suivante ? suivante.debut - MIN : Infinity, t)), dodo: `${dedans(Math.min(deDodo, finDodo - 20 * MIN))}:${finDodo}` };
-  const cas = (k, liste, val, ton, sous = '') => {
-    if (liste.length) return `<button class="cs cs--${ton}" data-a="${liste.length === 1 ? `corriger:${h(liste[0].id)}` : `tranche:${l.id}`}"><b>${val}</b>${sous}</button>`;
-    return `<button class="cs cs--vide" data-a="${etat === 'cours' ? `noter:${k}` : `ajouter:${k}:${plus[k]}`}" aria-label="Noter : ${TYPES[k].nom.toLowerCase()}, ${h(l.nom)}">${icone('plus')}</button>`;
-  };
-  const eveil = r?.eveil ?? (p?.dodo && !r?.coupee ? undefined : r?.eveilSansDodo); // dodo prévu mais pas noté : on ne devine pas son éveil
-  const evs = r ? [...r.repas, ...r.couches, ...r.autres, ...r.dodos.map((d) => d.e)].sort((a, b) => a.t - b.t) : [];
-  const heure = r?.repas[0] || r?.marque ? hm(r.ref) : etat === 'cours' ? 'en attente' : '';
-  return `<li class="tr tr--${etat}"${etat === 'cours' ? ' aria-current="true"' : ''}>
-    <button class="tr__tete" data-a="tranche:${l.id}" aria-expanded="${ouvert}"><span><b>${h(l.nom)}</b></span>${heure ? `<span class="tr__h">${heure}</span>` : ''}${icone('chevron', 'ico--p')}</button>
-    ${passe ? `<div class="tr__g">${cas(p?.quoi || 'bib', r?.repas || [], r ? nomRepas(r) : '', 'rose')}
-      <span class="cs cs--soleil${eveil === undefined ? ' cs--rien' : ''}"><b>${eveil === undefined ? '–' : r.dodos[0]?.suite ? 'aucun' : enMin(eveil)}</b></span>
-      ${cas('couche', r?.couches || [], r?.couches.length ? nomCouche(r.couches) : '', 'lagon')}
-      ${cas('dodo', (r?.dodos || []).map((d) => d.e), r ? enMin(r.dodo) : '', 'violet', r?.dort ? '<small>en cours</small>' : '')}</div>` : ''}
-    ${r?.autres.length ? `<p class="tr__aussi">${r.autres.map((e) => `<button data-a="corriger:${h(e.id)}">${icone(e.k)}${e.k === 'note' ? `« ${h(e.mot?.slice(0, 60))} »` : `${TYPES[e.k]?.nom}${['temp', 'med', 'ventre', 'poids'].includes(e.k) ? ` ${h(TYPES[e.k].dire(e))}` : ''}`} <small>${hm(e.t)}</small></button>`).join('')}</p>` : ''}
-    ${ouvert ? `<div class="tr__plus">${p?.mot ? `<p class="petit">${p.mot}</p>` : ''}${evs.length ? `<ol class="fil">${evs.map(evenementHtml).join('')}</ol>` : ''}
-      ${r && (r.repas[0] || r.marque) ? `<button class="lien" data-a="nommer:${h(r.repas[0]?.id || '')}:${h(r.marque?.id || '')}">${icone('crayon')} ${r.plus ? 'Renommer ou supprimer' : l.nom === 'En plus' ? 'Lui donner un nom' : 'Renommer'}</button>` : ''}
-      ${(r?.repas || []).slice(1).map((e) => `<button class="lien" data-a="nommer:${h(e.id)}::1">${icone('plus')} Faire une tranche à part avec ${e.k === 'bib' ? 'le biberon' : 'le repas'} de ${hm(e.t)}</button>`).join('')}</div>` : ''}</li>`;
-}
-
-function saJournee(j, ui) {
+const total = (k, ton, grand, sous) => `<div class="total total--${ton}">${icone(k)}<dd>${grand}</dd><dt>${sous}</dt></div>`;
+function saJournee(j) {
   const b = bilan(j.k), auj = jourActuel();
   const nom = j.auj ? 'Sa journée' : j.k === decaleCle(auj, -1) ? 'Hier' : deCle(j.k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<section class="bloc bloc--jour"><div class="jour"><button class="rond" data-a="jour:${decaleCle(j.k, -1)}" aria-label="Jour précédent" ${j.k <= profil().naissance ? 'disabled' : ''}>${icone('gauche')}</button>
       <div><h2>${nom[0].toUpperCase() + nom.slice(1)}</h2><p>${dateLongue(j.k)}</p></div>
       <button class="rond" data-a="jour:${decaleCle(j.k, 1)}" aria-label="Jour suivant" ${j.auj ? 'disabled' : ''}>${icone('chevron')}</button></div>
     ${j.auj ? '' : '<button class="lien" data-a="aller:accueil">Revenir à aujourd’hui</button>'}
-    <div class="carte">${ruban(j, b)}
-      <dl class="totaux"><div><dt>Lait</dt><dd>${nb(b.ml)} ml</dd><dd>${s(b.bibs.length, 'biberon')}</dd></div><div><dt>Sommeil</dt><dd>${duree(b.dodo)}</dd><dd>${s(b.dodos.length, 'dodo')}</dd></div><div><dt>Couches</dt><dd>${b.couches}</dd><dd>${b.selles ? `dont ${b.selles} selles` : ''}</dd></div></dl></div>
-    <div class="tranches"><div class="tranches__t" aria-hidden="true">${[['bib', 'Repas'], ['vitd', 'Éveil'], ['couche', 'Couche'], ['dodo', 'Dodo']].map(([k, x]) => `<span>${icone(k)}${x}</span>`).join('')}</div>
-      <ol>${j.lignes.map((l, i) => ligne(l, i, j, ui)).join('')}</ol></div>
+    <dl class="totaux">${total('bib', 'rose', `${nb(b.ml)} ml`, b.bibs.length ? s(b.bibs.length, 'biberon') : 'de lait')}${total('dodo', 'violet', b.dodo ? duree(b.dodo) : '0 h', b.dodos.length ? `en ${s(b.dodos.length, 'dodo')}` : 'de dodo')}${total('couche', 'lagon', b.couches, `${b.couches > 1 ? 'couches' : 'couche'}${b.selles ? `, ${s(b.selles, 'selle')}` : ''}`)}</dl>
+    <div class="tranches">
+      <ol>${j.lignes.map((l) => ligneHtml(l)).join('')}</ol></div>
     <button class="bouton bouton--contour bouton--large" data-a="nouvelle">${icone('baguette')} Nouvelle tranche</button>
     <button class="lien" data-a="adapter">${icone('crayon')} Modifier les moments de la journée</button></section>`;
 }
@@ -130,57 +87,19 @@ function nouveautes(ui) {
     <h2>Pendant votre absence</h2><p>${h(qui)} a noté ${l.join(', ').replace(/, ([^,]*)$/, ' et $1')}.</p>${mots.map((e) => `<p class="bulle">« ${h(e.mot)} »</p>`).join('')}</section>`;
 }
 
-export function prochainRdv() {
-  const { naissance } = profil(), auj = cle(new Date());
-  for (const r of RDV) {
-    const f = store.lireFiche(`rdv-${r.id}`);
-    if (f?.fait) continue;
-    const le = f?.quand ? f.quand.slice(0, 10) : ajoutMois(naissance, r.mois);
-    if (joursEntre(le, auj) > 45) continue;
-    return { ...r, le, heure: f?.quand?.slice(11, 16), jours: joursEntre(auj, le) };
-  }
-  return null;
-}
-const dans = (j) => (j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : j < 0 ? `prévu il y a ${s(-j, 'jour')}` : `dans ${s(j, 'jour')}`);
-
-function aVenir() {
-  const { naissance } = profil(), a = ageActuel(), e = etape();
-  const r = prochainRdv();
-  const suiv = ETAPES[ETAPES.indexOf(e) + 1];
-  const l = [];
-  if (r && r.jours <= 30) l.push(`<button class="ligne" data-a="aller:grandir:sante">${icone('med')}<span><b>${r.titre} : examen${r.vaccins.length ? ' et vaccins' : ''}</b><small>${r.heure ? `${dateLongue(r.le)} à ${r.heure.replace(':', ' h ')}` : `${dans(r.jours)}, pensez au rendez-vous`}</small></span>${icone('chevron', 'ico--p')}</button>`);
-  if (suiv) { const j = joursEntre(cle(new Date()), ajoutMois(naissance, suiv.de)); if (j > 0 && j <= 45) l.push(`<button class="ligne" data-a="aller:grandir:age">${icone('etoile')}<span><b>Prochaine transformation : ${suiv.nom}</b><small>${dans(j)}, à ${suiv.de} mois</small></span>${icone('chevron', 'ico--p')}</button>`); }
-  return l.length ? `<section class="bloc"><h2>À venir</h2><div class="lignes">${l.join('')}</div></section>` : '';
-}
-
 function rituel() {
   const quoi = rituelDuMoment(), a = avancement(quoi);
-  return `<button class="ligne ligne--carte" data-a="aller:rituels:${quoi}">${icone(quoi === 'matin' ? 'vitd' : 'dodo')}<span><b>Rituel ${{ matin: 'du matin', soir: 'du soir', nuit: 'de la nuit' }[quoi]}</b><small>${a.fait === a.total ? 'Accompli, bravo' : `${a.fait} sur ${a.total}`}</small></span><span class="points" aria-hidden="true">${Array.from({ length: a.total }, (_, i) => `<i class="${i < a.fait ? 'on' : ''}"></i>`).join('')}</span></button>`;
-}
-
-function conseil() {
-  const m = ageActuel().mois, l = CONSEILS.filter(([a, b]) => m >= a && m < b);
-  if (!l.length) return '';
-  return `<section class="conseil"><p>${l[Math.floor(Date.now() / (12 * HEURE)) % l.length][2]}</p></section>`;
-}
-
-export function evenementHtml(e) {
-  const T = TYPES[e.k]; if (!T) return '';
-  const d = T.dire(e);
-  return `<li><button class="ev ev--${T.ton}" data-a="corriger:${h(e.id)}"><time>${hm(e.t)}</time><span class="ev__ico">${icone(e.k)}</span><span class="ev__txt"><b>${T.nom}${d ? `<em> ${h(d)}</em>` : ''}</b>${e.mot ? `<small>« ${h(e.mot)} »</small>` : ''}</span>${e.par ? `<span class="ev__par" title="${h(e.par)}">${h(e.par.slice(0, 8))}</span>` : ''}</button></li>`;
+  return `<button class="ligne ligne--carte" data-a="aller:rituels:${quoi}">${icone(quoi === 'matin' ? 'vitd' : 'dodo')}<span><b>Rituel ${{ matin: 'du matin', soir: 'du soir' }[quoi]}</b><small>${a.fait === a.total ? 'Accompli, bravo' : `${a.fait} sur ${a.total}`}</small></span><span class="points" aria-hidden="true">${Array.from({ length: a.total }, (_, i) => `<i class="${i < a.fait ? 'on' : ''}"></i>`).join('')}</span></button>`;
 }
 
 export function accueil(ui) {
   const j = journeeEnTranches(ui.jour || jourActuel());
-  if (!j.auj) return saJournee(j, ui);
+  if (!j.auj) return saJournee(j);
   return `${maintenant(j, trancheVive(j), suivi())}
     ${nouveautes(ui)}
     ${installation()}${invitation()}
-    ${saJournee(j, ui)}
-    ${rituel()}
-    ${aVenir()}
-    ${conseil()}
-    <button class="lien lien--alerte" data-a="urgence">${icone('alerte')} Quand appeler le médecin ou le 15 ?</button>`;
+    ${saJournee(j)}
+    ${rituel()}`;
 }
 
 /** Texte à envoyer au pédiatre. */

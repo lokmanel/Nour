@@ -169,8 +169,6 @@ export const RITUELS = {
     ...SOINS.matin, ['Nez au sérum physiologique si besoin', 0, 24], ['Un moment d’éveil, puis la première sieste', 0, 12], ['Brosser les dents', 6]] },
   soir: { titre: 'Le soir', quand: 'Toujours dans le même ordre', etapes: [
     ['Lumières tamisées, télé éteinte, voix douces'], ['Bain tiède (37 °C) ou simple toilette'], ['Massage doux, pyjama', 0, 12], ['Pyjama', 12], ['Brosser les dents', 6], ['Change de nuit'], ['Turbulette', 0, 24], ['Biberon dans la pénombre, petit rot', 0, 12], ...SOINS.soir, ['Une histoire', 4], ['Câlin et la même berceuse'], ['Au lit sur le dos : « Bonne nuit, à demain »', 0, 12], ['Au lit : « Bonne nuit, à demain »', 12]] },
-  nuit: { titre: 'La nuit', quand: 'Tout en mode veilleuse', etapes: [
-    ['Veilleuse très faible, jamais le plafonnier'], ['On chuchote : pas de jeu, pas d’écran'], ['Change seulement si besoin'], ['Biberon, rot, retour au lit tout de suite', 0, 9], ['La rassurer dans son lit, sans la lever', 9]] },
 };
 
 export const CONSEILS = [

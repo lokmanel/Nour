@@ -152,6 +152,12 @@ export function etoile(cx, cy, r, attrs) {
 /* Un membre : un trait épais bordé d'un trait plus épais encore. */
 const membre = (d, w, couleur) => `<path d="${d}" fill="none" stroke="${TRAIT}" stroke-width="${w + 4}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${couleur}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
+/** Une photo qui a des ailes : celles de son étape, derrière le cadre. */
+export function portrait(photo, { ailes: type = 'papillon', voile = ['#ffb3df', '#d9c2ff', '#9fe8f7'] } = {}) {
+  const u = `por${++serie}-`, d = (n, x, y, c1, c2) => `<linearGradient id="${u}${n}" x1="0" y1="${x}" x2="1" y2="${y}"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`;
+  return `<span class="portrait"><svg class="fee" viewBox="-22 10 306 250" aria-hidden="true"><defs>${d('ah', 0, 1, voile[2], voile[0])}${d('ab', 1, 0, voile[0], voile[2])}</defs>${ailes(type, u)}</svg><img src="${photo}" alt="Votre photo"></span>`;
+}
+
 /**
  * Dessine une fée.
  * @param {object} o peau, cheveux, coiffure, ailes, tenue: [clair, foncé], voile: [a, b, c], dort

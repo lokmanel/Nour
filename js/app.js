@@ -4,22 +4,24 @@
 import * as store from './store.js';
 import * as sync from './sync.js';
 import { cle, joursEntre, journee, debutJournee } from './age.js';
-import { fee } from './fees.js';
+import { fee, portrait } from './fees.js';
 import { h, sonNom, ageActuel, etape, look, profil, suivi, jourActuel, TYPES } from './commun.js';
 import { ETAPES } from './contenu.js';
 import { preparer, paillettes, paillettesSur, envol, transformation, reduit } from './magie.js';
-import { noter, menu, urgence, endormir, reveiller, dire, surNote, feuilleOuverte } from './feuilles.js';
+import { noter, urgence, endormir, reveiller, dire, surNote, feuilleOuverte } from './feuilles.js';
 import { accueil, resumeMedecin } from './vues/accueil.js';
-import { semaine } from './vues/semaine.js';
-import { adapter, nommer, nouvelle } from './vues/journee.js';
+import { rythme } from './vues/rythme.js';
+import { adapter, nouvelle } from './vues/journee.js';
+import { ouvrirTranche, noterDans, baguette } from './vues/tranche.js';
+import { journeeEnTranches, trancheDe } from './tranches.js';
 import { rituels, cocher, editerRituel, editerTexte } from './vues/rituels.js';
-import { grandir, dateRdv, editerPremiere } from './vues/grandir.js';
+import { eveil, dateRdv, editerPremiere } from './vues/eveil.js';
 import { reglages, inviter, etatSync, lireLocal } from './vues/reglages.js';
 import { bienvenue, installerIci, surInstallable } from './vues/bienvenue.js';
 
 const $ = (q, c = document) => c.querySelector(q);
 const racine = document.documentElement;
-const VUES = { accueil, semaine, rituels, grandir };
+const VUES = { accueil, rythme, rituels, eveil };
 const ui = { vue: 'accueil', graph: {}, neuf: [] };
 let dernierHtml = '', dernierCiel = '';
 
@@ -33,6 +35,24 @@ function ambiance() {
   $('meta[name=theme-color]').content = nuit ? '#1a0b3b' : '#ff9ed6';
 }
 
+/* --- Votre image ------------------------------------------------------------ */
+/** Une photo pleine reçoit un cadre et des ailes ; une image détourée se pose telle quelle, comme une fée. */
+async function poserPhoto(photo, l) {
+  const img = new Image(); img.src = photo; img.alt = 'Votre image';
+  let pleine = true;
+  try {
+    await img.decode();
+    const c = document.createElement('canvas'); c.width = c.height = 24;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, 24, 24);
+    const p = x.getImageData(0, 0, 24, 24).data; let vides = 0;
+    for (let i = 3; i < p.length; i += 4) if (p[i] < 200) vides++;
+    pleine = vides < 12;
+  } catch { /* image illisible : le cadre ne gêne pas */ }
+  if (store.reglage('photo') !== photo) return; // changée entre-temps
+  $('#fee').classList.toggle('scene__fee--cadre', pleine);
+  if (pleine) $('#fee').innerHTML = portrait(h(photo), l); else $('#fee').replaceChildren(img);
+}
+
 /* --- Rendu ------------------------------------------------------------------ */
 function ciel() {
   const e = etape(), dort = !!suivi().dort, photo = store.reglage('photo');
@@ -42,8 +62,8 @@ function ciel() {
   $('#etape').textContent = e.nom;
   if (cleCiel !== dernierCiel) {
     dernierCiel = cleCiel;
-    $('#fee').innerHTML = photo ? `<img src="${h(photo)}" alt="Votre image">` : fee({ ...look(e), dort: dort || racine.dataset.theme === 'nuit' });
-    $('#fee').classList.toggle('scene__fee--photo', !!photo);
+    $('#fee').classList.toggle('scene__fee--photo', !!photo); $('#fee').classList.remove('scene__fee--cadre');
+    if (photo) poserPhoto(photo, look(e)); else $('#fee').innerHTML = fee({ ...look(e), dort: dort || racine.dataset.theme === 'nuit' });
   }
 }
 function etatDuLien() { const b = $('#lien'), m = sync.statut.mode; b.dataset.mode = m; b.setAttribute('aria-label', `Synchro : ${etatSync()}`); }
@@ -65,8 +85,8 @@ function rendre(entree) {
 }
 function aller(vue, detail) {
   const change = ui.vue !== vue;
-  if (vue === 'accueil') { ui.jour = null; ui.tranche = null; }
-  if (vue === 'grandir') { if (detail) ui.partie = detail; if (change) ui.etape = undefined; }
+  if (vue === 'accueil') ui.jour = null;
+  if (vue === 'eveil') { if (detail) ui.partie = detail; if (change) ui.etape = undefined; }
   if (vue === 'rituels') ui.rituel = detail || (change ? undefined : ui.rituel);
   ui.vue = vue;
   document.body.dataset.vue = vue;
@@ -76,18 +96,19 @@ function aller(vue, detail) {
 }
 
 /* --- Gestes ------------------------------------------------------------------- */
+/** La tranche touchée, dans la journée affichée. */
+function dansTranche(id, fn) { const j = journeeEnTranches(ui.jour || jourActuel()), l = j.lignes.find((x) => x.id === id); if (l) fn(l, j); }
 let cible = null; // le bouton touché
 const gestes = {
-  aller, noter: (k) => noter(k), menu: () => menu(() => gestes.nouvelle()), urgence, inviter: () => inviter(), installer: () => installerIci(), adapter: () => adapter(), reglages: () => reglages(() => { rendre(); }),
+  aller, noter: (k) => noter(k), menu: () => baguette(journeeEnTranches(jourActuel()), () => gestes.nouvelle()), urgence, inviter: () => inviter(), installer: () => installerIci(), adapter: () => adapter(), reglages: () => reglages(() => { rendre(); }),
   dort: () => endormir(), reveil: () => { const d = suivi().dort; if (d) reveiller(d); },
   corriger: (id) => { const e = store.lireFiche(id); if (e) noter(e.k, e); },
   vu: () => { paillettesSur(cible, 10); ui.neuf = []; vuMaintenant(); rendre(); },
-  nouvelle: () => nouvelle(ui.jour ? debutJournee(ui.jour, profil().debut) + 6 * 3600000 : 0, montrer), nommer: (pour, id, plus) => nommer(pour, id, !!plus),
-  ajouter: (k, t, fin) => noter(k, null, +t, fin ? +fin : undefined),
-  tranche: (id) => { ui.tranche = ui.tranche === id ? null : id; rendre(); },
-  jour: (k) => { if (ui.vue !== 'accueil') aller('accueil'); ui.jour = k === jourActuel() ? null : k; ui.tranche = null; rendre(true); },
+  nouvelle: () => nouvelle(ui.jour ? debutJournee(ui.jour, profil().debut) + 6 * 3600000 : 0, montrer),
+  tranche: (id) => dansTranche(id, ouvrirTranche), case: (id, k) => dansTranche(id, (l, j) => noterDans(l, j, k)),
+  jour: (k) => { if (ui.vue !== 'accueil') aller('accueil'); ui.jour = k === jourActuel() ? null : k; rendre(true); },
   graph: (c, k) => { ui.graph[c] = k; rendre(); }, rituel: (k) => { ui.rituel = k; rendre(true); },
-  cocher: (q, i) => { const r = cible.getBoundingClientRect(), fini = cocher(q, +i); paillettes(r.left + 26, r.top + r.height / 2, 12, { vitesse: 120 }); if (fini) transformation({ look: look(), titre: { matin: 'Bonjour, petite fée', soir: 'Rituel accompli', nuit: 'Douce nuit' }[q], texte: { matin: 'La journée peut commencer.', soir: 'Chut… elle s’endort dans sa poussière d’étoiles.', nuit: 'Vous pouvez aller dormir aussi.' }[q] }); },
+  cocher: (q, i) => { const r = cible.getBoundingClientRect(), fini = cocher(q, +i); paillettes(r.left + 26, r.top + r.height / 2, 12, { vitesse: 120 }); if (fini) transformation({ look: look(), titre: { matin: 'Bonjour, petite fée', soir: 'Rituel accompli' }[q], texte: { matin: 'La journée peut commencer.', soir: 'Chut… elle s’endort dans sa poussière d’étoiles.' }[q] }); },
   'editer-rituel': editerRituel, texte: editerTexte, partie: (k) => { ui.partie = k; rendre(true); }, etape: (d) => { ui.etape = +d; rendre(); },
   'rdv-date': dateRdv,
   'rdv-fait': (id) => { const f = store.lireFiche(`rdv-${id}`) || {}; if (!f.fait) paillettesSur(cible, 18); store.poser(`rdv-${id}`, { quand: f.quand, fait: f.fait ? undefined : 1 }); },
@@ -95,12 +116,13 @@ const gestes = {
   medecin: async () => { const t = resumeMedecin(); try { if (navigator.share) await navigator.share({ title: 'Résumé', text: t }); else { await navigator.clipboard.writeText(t); dire('Résumé copié'); } } catch { /* fermé */ } },
   fee: () => transformation({ look: look(), titre: etape().nom, texte: etape().accroche }),
 };
-/** Ouvre une tranche qu'on vient de créer, au bon jour. */
+/** Va à la tranche qu'on vient de créer, au bon jour, et sort la baguette. */
 function montrer(m) {
   const k = journee(m.t, profil().debut);
   if (ui.vue !== 'accueil') aller('accueil');
-  ui.jour = k === jourActuel() ? null : k; ui.tranche = `m${m.id}`; rendre();
-  $(`[data-a="tranche:${ui.tranche}"]`)?.closest('li').scrollIntoView({ block: 'center', behavior: reduit() ? 'auto' : 'smooth' });
+  ui.jour = k === jourActuel() ? null : k; rendre();
+  $(`[data-l="m${m.id}"]`)?.scrollIntoView({ block: 'center', behavior: reduit() ? 'auto' : 'smooth' });
+  gestes.tranche(`m${m.id}`);
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('#app [data-a]'); if (!b || b.disabled) return;
@@ -112,7 +134,9 @@ document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key ==
 /* Poussière de fée sous le doigt */
 document.addEventListener('pointerdown', (e) => { if (racine.dataset.theme !== 'nuit' && e.target.closest('button, a')) paillettes(e.clientX, e.clientY, 5, { vitesse: 80, r: 2.6, duree: 0.5 }); }, { passive: true });
 
-surNote((f, neuf) => { if (neuf && !feuilleOuverte()) { const r = $('#fee').getBoundingClientRect(); envol(innerWidth / 2, innerHeight - 60, r.left + r.width / 2, Math.max(60, r.top + r.height / 2)); const x = $('#fee'); x.classList.remove('joie'); void x.offsetWidth; x.classList.add('joie'); } });
+/** Après une note : sa tranche brille un instant, la fée se réjouit. */
+function briller(f) { const x = ui.vue === 'accueil' && trancheDe(f), li = x && x.j.k === (ui.jour || jourActuel()) && $(`[data-l="${CSS.escape(x.l.id)}"]`); if (li) { li.classList.add('est-neuve'); const r = li.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight - 100) li.scrollIntoView({ block: 'center', behavior: reduit() ? 'auto' : 'smooth' }); } }
+surNote((f, neuf) => { if (neuf) briller(f); if (neuf && !feuilleOuverte()) { const r = $('#fee').getBoundingClientRect(); envol(innerWidth / 2, innerHeight - 60, r.left + r.width / 2, Math.max(60, r.top + r.height / 2)); const x = $('#fee'); x.classList.remove('joie'); void x.offsetWidth; x.classList.add('joie'); } });
 
 /* --- Ce qui vient de l'autre téléphone ------------------------------------------- */
 const vuMaintenant = () => { try { localStorage.setItem('pf-vu', Date.now()); } catch { /* */ } };

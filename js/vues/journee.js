@@ -15,7 +15,7 @@ function lireNom(f) {
   return () => c.value.trim();
 }
 
-/** pour : le repas à nommer. id : la fiche de la tranche si elle existe déjà. plus : la détacher de la tranche où elle est. */
+/** pour : la note à nommer, un repas le plus souvent. id : la fiche de la tranche si elle existe déjà. plus : la détacher de la tranche où elle est. */
 export function nommer(pour, id, plus) {
   const m = id && store.lireFiche(id), e = store.lireFiche(m?.pour || pour);
   if (!m && !e) return;
@@ -35,28 +35,14 @@ export function nommer(pour, id, plus) {
   });
 }
 
-/* --- Créer une tranche -------------------------------------------------------- */
+/* --- Créer une tranche : un nom, une heure, puis la baguette s'ouvre dessus ---------- */
 export function nouvelle(quand, montrer) {
-  const choix = [['bib', 'Biberon'], ['pipi', 'Pipi'], ['selles', 'Selles']];
   feuille({
     titre: 'Nouvelle tranche', sous: 'Un moment à vous dans sa journée', qui: 'florine',
-    contenu: `${nomHtml()}${heureHtml(quand)}
-      <div class="champ"><span class="champ__nom" id="tr-quoi">Que s’est-il passé ?</span><div class="puces" role="group" aria-labelledby="tr-quoi">${choix.map(([k, x]) => `<button type="button" class="puce" data-quoi="${k}" aria-pressed="${k === 'bib'}">${x}</button>`).join('')}</div></div>
-      <div class="pas" data-lait><button type="button" class="rond rond--gros" data-pas="-10" aria-label="10 ml de moins">${icone('moins')}</button><label class="pas__val"><input inputmode="numeric" value="60" maxlength="3" aria-label="Quantité bue en millilitres"> ml</label><button type="button" class="rond rond--gros" data-pas="10" aria-label="10 ml de plus">${icone('plus')}</button></div>
-      <p class="petit">Le dodo et le reste s’ajoutent ensuite dans la tranche.</p><div class="feuille__pied"><button class="bouton bouton--plein" data-ok>Créer la tranche</button></div>`,
+    contenu: `${nomHtml()}${heureHtml(quand)}<div class="feuille__pied"><button class="bouton bouton--plein" data-ok>Créer, puis remplir</button></div>`,
     pret(f) {
-      const nom = lireNom(f), t = lireHeure(f), lait = f.querySelector('[data-lait]'), ml = lait.querySelector('input');
-      const valeur = () => Math.max(0, Math.min(400, parseInt(ml.value, 10) || 0)), oui = (k) => f.querySelector(`[data-quoi=${k}]`).getAttribute('aria-pressed') === 'true';
-      f.querySelectorAll('[data-quoi]').forEach((b) => b.addEventListener('click', () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); lait.hidden = !oui('bib'); }));
-      lait.querySelectorAll('[data-pas]').forEach((b) => b.addEventListener('click', () => { ml.value = Math.max(10, Math.min(400, valeur() + +b.dataset.pas)); }));
-      f.querySelector('[data-ok]').addEventListener('click', () => {
-        const debut = t(), faits = [];
-        const poser = (id, d) => { faits.push(id); return store.poser(id, d); };
-        const bib = oui('bib') && valeur() ? poser(store.nouvelId(), { k: 'bib', t: debut, ml: valeur() }) : null;
-        if (oui('pipi') || oui('selles')) poser(store.nouvelId(), { k: 'couche', t: debut, pipi: oui('pipi') ? 1 : undefined, selles: oui('selles') ? 1 : undefined });
-        const m = poser(bib ? `${bib.id}-t` : store.nouvelId(), { k: 'tranche', t: debut, nom: nom() || 'En plus', pour: bib?.id, plus: 1 });
-        fermer(); montrer(m); dire(`« ${m.nom} » ajoutée`, () => faits.forEach(store.supprimer));
-      });
+      const nom = lireNom(f), t = lireHeure(f);
+      f.querySelector('[data-ok]').addEventListener('click', () => { const m = store.poser(store.nouvelId(), { k: 'tranche', t: t(), nom: nom() || 'En plus', plus: 1 }); fermer(); montrer(m); });
     },
   });
 }

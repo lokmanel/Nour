@@ -5,8 +5,9 @@
 import * as store from './store.js';
 import { icone } from './icones.js';
 import { fee, CLUB } from './fees.js';
-import { h, TYPES, typesVisibles, etape, ageActuel, suivi } from './commun.js';
-import { hm, duree, MIN, deux } from './age.js';
+import { h, TYPES, etape, ageActuel, suivi, jourActuel } from './commun.js';
+import { hm, duree, MIN, deux, decaleCle, dateLongue } from './age.js';
+import { trancheDe, placeDans, bonJour } from './tranches.js';
 import { paillettesSur, reduit } from './magie.js';
 import { URGENCE } from './contenu.js';
 
@@ -14,7 +15,7 @@ import { URGENCE } from './contenu.js';
 let ouverte = null;
 export const feuilleOuverte = () => !!ouverte;
 
-export function feuille({ titre, sous = '', qui, contenu, pret, apres }) {
+export function feuille({ titre, sous = '', ou, qui, contenu, pret, apres }) {
   fermer(true);
   const retour = document.activeElement;
   const boite = document.createElement('div');
@@ -22,7 +23,7 @@ export function feuille({ titre, sous = '', qui, contenu, pret, apres }) {
   boite.innerHTML = `<div class="panneau__fond" data-ferme></div>
     <section class="feuille" role="dialog" aria-modal="true" aria-labelledby="feuille-titre" tabindex="-1">
       ${qui ? `<div class="feuille__fee">${fee(CLUB[qui])}</div>` : ''}
-      <header class="feuille__tete"><span class="feuille__poignee"></span><div><h2 id="feuille-titre">${titre}</h2>${sous ? `<p>${sous}</p>` : ''}</div>
+      <header class="feuille__tete"><span class="feuille__poignee"></span><div>${ou ? `<span class="etiq">${h(ou)}</span>` : ''}<h2 id="feuille-titre">${titre}</h2>${sous ? `<p>${sous}</p>` : ''}</div>
       <button class="rond" data-ferme aria-label="Fermer">${icone('fermer')}</button></header>
       <div class="feuille__corps">${contenu}</div>
     </section>`;
@@ -31,7 +32,7 @@ export function feuille({ titre, sous = '', qui, contenu, pret, apres }) {
   const f = boite.querySelector('.feuille');
   ouverte = { boite, f, retour, apres };
   boite.addEventListener('click', (e) => { if (e.target.closest('[data-ferme]')) fermer(); });
-  glisser(boite, f);
+  glisser(boite, f); brancherPlaces(f);
   requestAnimationFrame(() => boite.classList.add('est-ouvert'));
   f.focus({ preventScroll: true });
   pret?.(f);
@@ -75,11 +76,11 @@ const local = (t) => { const d = new Date(t); return `${d.getFullYear()}-${deux(
 function heureHtml(t, nom = 'quand', label = 'Quand ?') {
   const puces = [[0, 'Maintenant'], [5, '− 5 min'], [15, '− 15 min'], [30, '− 30 min'], [60, '− 1 h']];
   return `<div class="champ" data-heure="${nom}"><span class="champ__nom" id="l-${nom}">${label}</span>
-    <div class="puces puces--heure" role="group" aria-labelledby="l-${nom}">${t ? '' : puces.map(([m, x], i) => `<button type="button" class="puce" data-moins="${m}" aria-pressed="${i === 0}">${x}</button>`).join('')}<label class="heure"><span class="sr">${label} Heure précise</span><input type="datetime-local" value="${local(t || Date.now())}" max="${local(Date.now() + 5 * MIN)}"></label></div></div>`;
+    <div class="puces puces--heure" role="group" aria-labelledby="l-${nom}">${t ? '' : puces.map(([m, x], i) => `<button type="button" class="puce" data-moins="${m}" aria-pressed="${i === 0}">${x}</button>`).join('')}<label class="heure"><span class="sr">${label} Heure précise</span><input type="datetime-local" data-t="${t || ''}" value="${local(t || Date.now())}" max="${local(Date.now() + 5 * MIN)}"></label></div></div>`;
 }
 function lireHeure(f, nom = 'quand') {
   const z = f.querySelector(`[data-heure="${nom}"]`);
-  const champ = z.querySelector('input');
+  const champ = z.querySelector('input'), depart = champ.value, exact = +champ.dataset.t;
   let moins = z.querySelector('.puce') ? 0 : null;
   z.addEventListener('click', (e) => {
     const p = e.target.closest('[data-moins]'); if (!p) return;
@@ -87,10 +88,20 @@ function lireHeure(f, nom = 'quand') {
     z.querySelectorAll('.puce').forEach((x) => x.setAttribute('aria-pressed', x === p));
   });
   champ.addEventListener('input', () => { moins = null; z.querySelectorAll('.puce').forEach((x) => x.setAttribute('aria-pressed', 'false')); });
-  return () => (moins !== null ? Date.now() - moins * MIN : +new Date(champ.value) || Date.now());
+  return () => (moins !== null ? Date.now() - moins * MIN : exact && champ.value === depart ? exact : +new Date(champ.value) || Date.now()); // heure pas touchée : à la seconde près
 }
 const motHtml = (e) => `<details class="plus-mot"${e?.mot ? ' open' : ''}><summary>Ajouter un mot</summary><input class="saisie" name="mot" maxlength="200" value="${h(e?.mot)}" placeholder="Ce que l’autre doit savoir" aria-label="Un mot"></details>`;
-const pied = (texte, e) => `<div class="feuille__pied">${e ? `<button type="button" class="bouton bouton--doux" data-suppr aria-label="Supprimer">${icone('poubelle')}</button>` : ''}<button type="button" class="bouton bouton--plein" data-ok>${texte}</button></div>`;
+const pied = (texte, e) => `${e ? placesHtml(e) : ''}<div class="feuille__pied">${e ? `<button type="button" class="bouton bouton--doux" data-suppr aria-label="Supprimer">${icone('poubelle')}</button>` : ''}<button type="button" class="bouton bouton--plein" data-ok>${texte}</button></div>`;
+
+/* --- Dans quelle tranche ? ------------------------------------------------------- */
+let ici = null; // la tranche d'où l'on note : { dans, nom }. Vide : la note se range à son heure.
+function placesHtml(e) {
+  const x = trancheDe(e); if (!x) return '';
+  const puce = (l) => { const la = l === x.l, d = placeDans(l, x.j.k); return la || d ? `<button type="button" class="puce" data-place="${h(d)}" ${la ? 'data-la' : ''} aria-pressed="${la}">${h(l.nom)}</button>` : ''; };
+  return `<details class="plus-mot"><summary>Changer de tranche</summary><div class="puces" role="group" aria-label="Dans quelle tranche ?">${x.j.lignes.map(puce).join('')}</div></details>`;
+}
+function brancherPlaces(f) { f.addEventListener('click', (e) => { const p = e.target.closest('[data-place]'); if (p) f.querySelectorAll('[data-place]').forEach((x) => x.setAttribute('aria-pressed', x === p)); }); }
+const placeChoisie = () => ouverte?.f.querySelector('[data-place][aria-pressed=true]:not([data-la])')?.dataset.place;
 
 /* --- Enregistrer --------------------------------------------------------------- */
 let quandNote = () => {};
@@ -99,11 +110,14 @@ export const surNote = (fn) => { quandNote = fn; };
 function garder(k, donnees, avant, depuis) {
   const id = avant?.id || store.nouvelId();
   if (depuis) paillettesSur(depuis, 20);
-  const f = store.poser(id, { ...donnees, k, par: avant?.par });
+  const ailleurs = placeChoisie();
+  const f = store.poser(id, { ...donnees, k, par: avant?.par, dans: ailleurs || (avant ? avant.dans : ici ? bonJour(ici.dans, donnees.t) : undefined) });
   fermer();
   if (navigator.vibrate) navigator.vibrate(12);
   const d = TYPES[k].dire(f);
-  const phrase = k === 'dodo' && !f.fin ? 'Bonne nuit, le chrono tourne' : k === 'dodo' && !avant?.fin ? `Dodo de ${duree(f.fin - f.t)}, noté` : avant ? 'C’est corrigé' : `${TYPES[k].nom}${d ? ` : ${d}` : ''}, noté`;
+  const la = trancheDe(f), jour = la?.j.k, hier = jour === decaleCle(jourActuel(), -1);
+  const ou = la && la.l.nom !== 'En plus' ? ` dans ${la.l.nom}${la.j.auj ? '' : `, ${hier ? 'hier' : dateLongue(jour)}`}` : '';
+  const phrase = ailleurs ? `Rangé${ou || ', c’est fait'}` : k === 'dodo' && !f.fin ? 'Bonne nuit, le chrono tourne' : k === 'dodo' && !avant?.fin ? `Dodo de ${duree(f.fin - f.t)}, noté${ou}` : avant ? 'C’est corrigé' : `${TYPES[k].nom}${d ? ` : ${d}` : ''}, noté${ou}`;
   dire(phrase, () => (avant ? store.restaurer(avant) : store.supprimer(id)));
   quandNote(f, !avant);
   return f;
@@ -115,7 +129,7 @@ const avecMot = (f) => ({ mot: f.querySelector('[name=mot]')?.value.trim() });
 
 /* --- Biberon : on règle le niveau de lait au doigt ------------------------------- */
 const HAUT = 78, BAS = 232; // zone graduée dans le dessin
-export function noterBiberon(e, quand) {
+function noterBiberon(e, quand) {
   const mois = ageActuel().mois;
   const dernier = suivi().dernier;
   let ml = e?.ml || dernier?.ml || (mois < 1 ? 90 : 120);
@@ -123,7 +137,7 @@ export function noterBiberon(e, quand) {
   const y = (n) => BAS - (n / max) * (BAS - HAUT);
   const traits = Array.from({ length: max / 30 }, (_, i) => (i + 1) * 30).map((n) => `<path d="M96 ${y(n)}h16" stroke="#3d1466" stroke-width="2" stroke-linecap="round" opacity=".6"/><text x="90" y="${y(n) + 4}" text-anchor="end">${n}</text>`).join('');
   feuille({
-    titre: e ? 'Corriger le biberon' : 'Un biberon', sous: 'Faites glisser le lait à la bonne hauteur', qui: 'lactea',
+    titre: e ? 'Corriger le biberon' : 'Un biberon', sous: 'Faites glisser le lait à la bonne hauteur', ou: ici?.nom, qui: 'lactea',
     contenu: `<div class="bibe">
         <button type="button" class="rond rond--gros" data-pas="-10" aria-label="10 ml de moins">${icone('moins')}</button>
         <div class="bibe__dessin" role="slider" tabindex="0" aria-label="Quantité bue" aria-valuemin="10" aria-valuemax="${max}">
@@ -159,15 +173,15 @@ export function noterBiberon(e, quand) {
 }
 
 /* --- Dodo --------------------------------------------------------------------- */
-export function endormir(t = Date.now()) { return garder('dodo', { t }); }
+export function endormir(t = Date.now()) { ici = null; return garder('dodo', { t }); }
 export function reveiller(d, fin = Date.now()) { return garder('dodo', { ...d, fin: Math.max(d.t + MIN, fin) }, d); }
 
-export function noterDodo(e, quand, jusqua) {
+function noterDodo(e, quand, jusqua) {
   const enCours = !e && !quand && suivi().dort;
   if (e || !enCours) {
     const fini = !!e?.fin || !!quand;
     feuille({
-      titre: e ? 'Corriger le dodo' : 'Un dodo', sous: e || quand ? '' : 'Le chrono tourne sur vos deux téléphones', qui: 'selene',
+      titre: e ? 'Corriger le dodo' : 'Un dodo', sous: e || quand ? '' : 'Le chrono tourne sur vos deux téléphones', ou: ici?.nom, qui: 'selene',
       contenu: `${e || quand ? '' : `<div class="choix" role="group" aria-label="Quel dodo ?"><button type="button" data-mode="debut" aria-pressed="true">Elle s’endort</button><button type="button" data-mode="fini" aria-pressed="false">Déjà fini</button></div>`}
         ${heureHtml(e?.t || quand, 'quand', 'Endormie')}<div data-fin ${fini ? '' : 'hidden'}>${heureHtml(e ? e.fin || Date.now() : jusqua || 0, 'fin', 'Réveillée')}</div>
         ${e && !fini ? '<button type="button" class="lien" data-ajoute-fin>Ajouter l’heure du réveil</button>' : ''}${motHtml(e)}${pied(e ? 'Corriger' : quand ? 'Noter ce dodo' : 'Bonne nuit, petite fée', e)}`,
@@ -198,10 +212,10 @@ export function noterDodo(e, quand, jusqua) {
 }
 
 /* --- Couche --------------------------------------------------------------------- */
-export function noterCouche(e, quand) {
+function noterCouche(e, quand) {
   const b = (cle, txt, on) => `<button type="button" class="gros-choix" data-c="${cle}" ${e ? `aria-pressed="${on}"` : ''}>${icone('couche')}<span>${txt}</span></button>`;
   feuille({
-    titre: e ? 'Corriger la couche' : 'Une couche', sous: e ? '' : 'Un toucher et c’est noté', qui: 'ondine',
+    titre: e ? 'Corriger la couche' : 'Une couche', sous: e ? '' : 'Un toucher et c’est noté', ou: ici?.nom, qui: 'ondine',
     contenu: `${heureHtml(e?.t || quand)}${motHtml(e)}<div class="gros-choix-rang">${b('pipi', 'Pipi', e?.pipi && !e?.selles)}${b('selles', 'Selles', e?.selles && !e?.pipi)}${b('deux', 'Les deux', e?.pipi && e?.selles)}</div>${e ? pied('Garder tel quel', e) : ''}`,
     pret(f) {
       const t = lireHeure(f); brancherSuppr(f, e);
@@ -230,14 +244,15 @@ const AUTRES = {
   poids: { titre: 'Poids et taille', sous: 'À la pesée ou chez le médecin', html: (e) => `<div class="deux">${champ('kg', 'Poids (kg)', e?.kg ? String(e.kg).replace('.', ',') : '', 'inputmode="decimal" placeholder="4,85"')}${champ('cm', 'Taille (cm)', e?.cm ? String(e.cm).replace('.', ',') : '', 'inputmode="decimal" placeholder="56"')}</div>`, lire: (f) => { const kg = nombre(f.querySelector('[name=kg]').value), cm = nombre(f.querySelector('[name=cm]').value); if (!kg && !cm) throw new Error('Indiquez un poids ou une taille'); if (kg > 40) throw new Error('Le poids se note en kilos, par exemple 4,85'); return { kg, cm }; } },
   note: { titre: 'Un petit mot', sous: 'Pour l’autre, ou pour s’en souvenir', html: (e) => `<label class="champ"><span class="sr">Votre mot</span><textarea class="saisie" name="txt" rows="4" maxlength="600" placeholder="Elle a ri pour la première fois en voyant le chat…">${h(e?.mot)}</textarea></label>`, lire: (f) => { const mot = f.querySelector('[name=txt]').value.trim(); if (!mot) throw new Error('Écrivez quelques mots'); return { mot }; }, sansMot: true },
 };
-/** e : la fiche à corriger. quand, jusqua : heures proposées pour compléter un moment passé. */
-export function noter(k, e, quand, jusqua) {
+/** e : la fiche à corriger. quand, jusqua : heures proposées pour compléter un moment passé. lieu : la tranche choisie, { dans, nom }. */
+export function noter(k, e, quand, jusqua, lieu) {
+  ici = lieu?.dans ? lieu : null;
   if (k === 'bib') return noterBiberon(e, quand);
   if (k === 'dodo') return noterDodo(e, quand, jusqua);
   if (k === 'couche') return noterCouche(e, quand);
   const a = AUTRES[k];
   feuille({
-    titre: a.titre, sous: a.sous, qui: TYPES[k].fee,
+    titre: a.titre, sous: a.sous, ou: ici?.nom, qui: TYPES[k].fee,
     contenu: `${a.html(e)}${heureHtml(e?.t || quand)}${a.sansMot ? '' : motHtml(e)}${pied(e ? 'Corriger' : 'Noter', e)}`,
     pret(f) {
       a.pret?.(f);
@@ -251,15 +266,6 @@ export function noter(k, e, quand, jusqua) {
         } catch (x) { dire(x.message); }
       });
     },
-  });
-}
-
-/* --- Tout ce qu'on peut noter ------------------------------------------------------- */
-export function menu(creer) {
-  feuille({
-    titre: 'Que s’est-il passé ?', qui: 'solea',
-    contenu: `<div class="gestes">${typesVisibles().map((k) => `<button type="button" class="geste geste--${TYPES[k].ton}" data-k="${k}">${icone(k)}<span>${TYPES[k].nom}</span></button>`).join('')}</div><button type="button" class="bouton bouton--contour bouton--large" data-creer>${icone('baguette')} Nouvelle tranche</button>`,
-    pret: (f) => { f.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => noter(b.dataset.k))); f.querySelector('[data-creer]').addEventListener('click', creer); },
   });
 }
 

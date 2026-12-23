@@ -6,9 +6,11 @@ Tout est écrit en HTML, CSS et JavaScript, sans étape de construction. Deux pe
 
 ## La journée, tranche par tranche
 
-L'accueil montre ce qui s'est passé, et seulement ça : rien de prévu, aucun objectif. La journée est découpée en tranches nommées d'après ses moments (Réveil, Fin de matinée…). Une tranche, c'est un repas, un temps d'éveil, une couche et un dodo. Les notes se rangent toutes seules : un repas donné après un dodo ouvre une nouvelle tranche, un complément dans l'heure qui suit reste dans la même.
+L'accueil montre ce qui s'est passé, et seulement ça : rien de prévu, aucun objectif. La journée est découpée en tranches nommées d'après ses moments (Réveil, Fin de matinée…). Une tranche, c'est un repas, un temps d'éveil, une couche et un dodo.
 
-« Nouvelle tranche » ajoute un moment à soi, avec le nom qu'on veut et ce qui s'y est passé. Toute tranche commencée se renomme, et la liste des moments se modifie depuis l'accueil. Tout est partagé entre les deux téléphones. Les repères de son âge sont dans Grandir.
+La baguette de chaque tranche ouvre « Que s'est-il passé ? » : tout ce qu'on y note reste dans cette tranche, à n'importe quelle heure, même si elle n'a pas commencé. La grande baguette du bas range les notes toutes seules : un repas donné après un dodo ouvre une nouvelle tranche, un complément dans l'heure qui suit reste dans la même. En corrigeant une note, « Changer de tranche » la déplace.
+
+« Nouvelle tranche » ajoute un moment à soi, avec le nom qu'on veut et ce qui s'y est passé. Toute tranche commencée se renomme, et la liste des moments se modifie depuis l'accueil. Tout est partagé entre les deux téléphones. Les courbes sont dans Rythme, les repères de son âge et la santé dans Éveil.
 
 ## Où vont les données
 
@@ -35,6 +37,7 @@ L'app est en ligne : https://lokmanel.github.io/Nour/
 |---|---|
 | un conseil, un repère, un vaccin, une étape | `js/contenu.js` |
 | la façon de découper la journée | `js/tranches.js` |
+| l'allure d'une tranche et la baguette | `js/vues/tranche.js` |
 | une fée, une coiffure, des ailes | `js/fees.js` |
 | les couleurs, la mise en page | `css/app.css` |
 | les animations | `css/fees.css`, `js/magie.js` |

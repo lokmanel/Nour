@@ -5,10 +5,14 @@
       durées ne s'affichent jamais : elles servent à nommer les tranches et à proposer une heure ;
    2. reelles(...)   : ce que vous avez noté, découpé en tranches ;
    3. journeeEnTranches(jour) : chaque tranche avec le nom de son moment.
+
+   Une note se range à son heure, sauf si vous l'avez mise dans une tranche précise. Elle garde alors `dans` :
+   - « 2026-11-03:Nuit » : le moment d'une journée, même si rien n'y était encore noté ;
+   - « =identifiant »    : la tranche où se trouve cette autre note.
    ========================================================================== */
 import * as store from './store.js';
 import { profil, suivi, jourActuel } from './commun.js';
-import { age, deCle, debutJournee, finJournee, MIN, HEURE } from './age.js';
+import { age, deCle, decaleCle, journee, debutJournee, finJournee, MIN, HEURE } from './age.js';
 import { etapeDe } from './contenu.js';
 
 const MEME_REPAS = 75 * MIN; // un complément dans l'heure qui suit reste dans la même tranche
@@ -31,13 +35,14 @@ export function planDe(e) {
 }
 export function prevues(k) {
   const { debut } = profil(), a = debutJournee(k, debut), b = finJournee(k, debut);
-  const minuit = +new Date(deCle(k).setHours(0, 0, 0, 0));
+  const minuit = +new Date(deCle(k).setHours(0, 0, 0, 0)), vus = {};
   return planDe(etapeDuJour(k)).map((p) => {
+    const fois = (vus[p.nom] = (vus[p.nom] || 0) + 1);
     const large = ((p.a - p.de + 24) % 24) * HEURE; // une plage peut passer minuit
     let de = minuit + p.de * HEURE;
     while (de + large / 2 < a) de += 24 * HEURE;
     while (de + large / 2 >= b) de -= 24 * HEURE;
-    return { ...p, de, a: de + large, milieu: de + large / 2 };
+    return { ...p, cle: fois > 1 ? `${p.nom}~${fois}` : p.nom, de, a: de + large, milieu: de + large / 2 };
   }).sort((x, y) => x.milieu - y.milieu);
 }
 
@@ -54,61 +59,89 @@ export function placer(moments) {
 }
 
 /* --- 2. Ce qui s'est passé --------------------------------------------------- */
-const rang = (p) => (p.marque ? 0 : p.repas ? 1 : 2);
+const estMoment = (d) => !!d && d[0] !== '=';
+/** Où vous avez rangé cette note, en suivant « avec cette autre note » jusqu'au bout. Vide : à son heure. */
+function dansDe(e) {
+  let d = e.dans || '';
+  for (let n = 0; d[0] === '=' && n < 6; n++) { const x = store.lireFiche(d.slice(1)); if (!x) return ''; if (!x.dans) break; d = x.dans; }
+  return d;
+}
+const rang = (p) => (p.marque ? 0 : p.repas ? 1 : p.couche ? 2 : 3);
+const parHeure = (a, b) => a.t - b.t;
+
 export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
   const tous = store.evenements().filter((e) => e.t >= deb && e.t < fin);
   const brut = tous.filter((e) => e.k === 'dodo');
-  // Les noms donnés par les parents. `pour` : le repas nommé. `plus` : une tranche qu'ils ont créée eux-mêmes.
+  // Les noms donnés par les parents. `pour` : la note nommée. `plus` : une tranche qu'ils ont créée eux-mêmes.
   const noms = new Map(), creees = [];
   for (const m of tous) if (m.k === 'tranche') { if (m.pour && store.lireFiche(m.pour)) noms.set(m.pour, m); else if (m.plus) creees.push(m); }
+  const change = (e) => e.k === 'couche' && estMoment(dansDe(e)); // une couche mise dans un moment vide suffit à l'ouvrir
   const pts = [
-    ...creees.map((m) => ({ t: m.t, marque: m })),
-    ...tous.filter((e) => e.k === 'bib' || e.k === 'repas').map((e) => ({ t: e.t, repas: e })),
+    ...creees.map((m) => ({ t: m.t, e: m, marque: m })),
+    ...tous.filter((e) => e.k === 'bib' || e.k === 'repas').map((e) => ({ t: e.t, e, repas: e })),
+    ...tous.filter(change).map((e) => ({ t: e.t, e, couche: e })),
     ...brut.map((e, i) => {
       const encours = !e.fin && !brut[i + 1] && maintenant - e.t < 16 * HEURE;
-      return { t: e.t, dodo: { e, de: e.t, vers: e.fin || (encours ? Math.max(e.t, maintenant) : brut[i + 1]?.t ?? e.t), encours } };
+      return { t: e.t, e, dodo: { e, de: e.t, vers: e.fin || (encours ? Math.max(e.t, maintenant) : brut[i + 1]?.t ?? e.t), encours } };
     }),
   ].sort((x, y) => x.t - y.t || rang(x) - rang(y));
 
   const r = []; let c = null;
   const limite = (eveilMax + 60) * MIN; // au-delà, on ne devine plus l'heure du réveil
-  const ouvre = (debut) => { c = { debut, repas: [], dodos: [], couches: [], autres: [] }; r.push(c); };
+  const ouvre = (debut) => { c = { debut, repas: [], dodos: [], couches: [], autres: [], cles: new Set() }; r.push(c); };
+  const avec = (cle) => r.find((t) => t.cles.has(cle));
+  /** Son dernier dodo, si rien n'a été mangé depuis. */
+  const dernierDodo = (t) => { const d = t?.dodos.at(-1), b = t?.repas.at(-1); return d && !(b && b.t >= d.vers) ? d : null; };
   for (const p of pts) {
-    if (p.dodo) { if (!c) ouvre(p.t); c.dodos.push(p.dodo); continue; }
-    const d = c?.dodos[c.dodos.length - 1], avant = c?.repas[c.repas.length - 1];
-    const marque = p.marque || noms.get(p.repas.id);
-    if (!c) ouvre(p.t);
-    else if (d && p.t < d.vers) { // nourrie en dormant : le dodo se partage entre les deux tranches
-      const reste = { ...d, de: p.t, suite: true };
-      d.vers = p.t; d.encours = false; ouvre(p.t); c.dodos.push(reste);
-    } else if (d) ouvre(p.t - d.vers <= limite ? d.vers : p.t);
-    else if (marque?.plus || (avant ? p.t - avant.t >= MEME_REPAS : p.t - c.debut > limite)) ouvre(p.t);
-    c.marque ||= marque;
-    if (p.repas) c.repas.push(p.repas);
+    const marque = p.marque || noms.get(p.e.id), choisie = dansDe(p.e), miennes = [`=${p.e.id}`, ...(marque ? [`=${marque.id}`] : [])];
+    const la = choisie ? avec(choisie) : miennes.map(avec).find(Boolean), forcee = !!choisie && !la;
+    let cible = la || c;
+    if (!la) {
+      const d = dernierDodo(c), avant = c?.repas.at(-1), reveil = d && (p.t - d.vers <= limite ? d.vers : p.t);
+      const loin = !!c && (p.repas && avant ? p.t - avant.t >= MEME_REPAS : p.t - c.debut > limite);
+      if (!c) ouvre(p.t);
+      else if (p.dodo && !forcee) { /* le dodo termine la tranche en cours */ }
+      else if (d && p.t < d.vers) { // nourrie ou changée en dormant : le dodo se partage entre les deux tranches
+        const reste = { ...d, de: p.t, suite: true };
+        d.vers = p.t; d.encours = false; ouvre(p.t); c.dodos.push(reste);
+      } else if (d) ouvre(reveil);
+      else if (marque?.plus || forcee || (p.repas && loin)) { ouvre(p.t); c.coupe = !!marque?.plus || !loin; }
+      cible = c;
+    }
+    [choisie, ...miennes].forEach((x) => x && cible.cles.add(x));
+    cible.marque ||= marque;
+    if (choisie[0] === '=') cible.repere = store.lireFiche(choisie.slice(1)).t; // elle garde l'heure de la note qu'on a rejointe
+    if (p.repas) cible.repas.push(p.repas); else if (p.couche) cible.couches.push(p.couche); else if (p.dodo) cible.dodos.push(p.dodo);
   }
   // Réveillée et pas encore nourrie : la tranche suivante a déjà commencé.
-  const d = c?.dodos[c.dodos.length - 1];
+  const d = dernierDodo(c);
   if (d && !d.encours && maintenant < fin && maintenant >= d.vers - 2 * MIN && maintenant - d.vers < 12 * HEURE) { ouvre(d.vers); c.attente = true; }
 
   for (const e of tous) {
-    if (['dodo', 'bib', 'repas', 'tranche'].includes(e.k)) continue;
+    if (['dodo', 'bib', 'repas', 'tranche'].includes(e.k) || change(e)) continue;
+    const choisie = dansDe(e), la = choisie && avec(choisie);
+    if (!la && estMoment(choisie)) continue; // son moment n'a pas commencé : voir journeeEnTranches
     let i = r.length - 1;
     while (i > 0 && e.t < r[i].debut) i--;
-    if (r[i]) (e.k === 'couche' ? r[i].couches : r[i].autres).push(e);
+    const t = la || r[i];
+    if (t) (e.k === 'couche' ? t.couches : t.autres).push(e);
   }
   r.forEach((t, i) => {
-    const suivante = r[i + 1], precedente = r[i - 1], d0 = t.dodos[0];
+    const suivante = r[i + 1], precedente = r[i - 1];
+    t.couches.sort(parHeure); t.dodos.sort((a, b) => a.de - b.de);
     t.plus = !!t.marque?.plus;
-    t.coupee = !!suivante?.marque?.plus;
+    t.coupee = !!suivante?.coupe;
     // Un biberon en plus au milieu d'un éveil ne remet pas l'éveil à zéro.
-    t.depuis = t.plus && precedente && !precedente.dodos.length ? precedente.depuis : t.debut;
+    t.depuis = t.coupe && precedente && !precedente.dodos.length ? precedente.depuis : t.debut;
     t.fin = suivante ? suivante.debut : Math.min(maintenant, fin);
     t.derniere = !suivante;
-    t.ref = t.repas[0]?.t ?? (t.attente ? maintenant : t.marque ? t.marque.t : t.debut);
+    t.ref = t.repere ?? t.repas[0]?.t ?? (t.attente ? maintenant : t.marque ? t.marque.t : t.debut);
     t.ml = t.repas.reduce((n, e) => n + (e.ml || 0), 0);
     t.dodo = t.dodos.reduce((n, x) => n + x.vers - x.de, 0);
     t.dort = t.dodos.some((x) => x.encours);
-    if (d0) t.eveil = d0.suite ? 0 : Math.max(0, d0.de - t.debut);
+    const moment = [...t.cles].find(estMoment);
+    if (moment) { t.jour = moment.slice(0, 10); t.moment = moment.slice(11); }
+    if (t.dodos.length) { let de = t.debut; t.eveil = 0; for (const x of t.dodos) { t.eveil += Math.max(0, x.de - de); de = Math.max(de, x.vers); } }
     else if (t.derniere && maintenant - t.debut < 9 * HEURE) { t.eveil = Math.max(0, maintenant - t.debut); t.eveilEnCours = true; }
     else if (suivante) t.eveilSansDodo = suivante.debut - t.debut;
   });
@@ -116,7 +149,7 @@ export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
 }
 
 /* --- 3. Donner un nom à chaque tranche ------------------------------------------------------------ */
-/** Associe chaque tranche réelle à la tranche prévue la plus proche, sans jamais croiser. */
+/** Associe chaque tranche réelle au moment le plus proche, sans jamais croiser. */
 export function associer(reel, plan) {
   const SEUL = 100, n = reel.length, m = plan.length;
   const ecart = (i, j) => Math.abs(reel[i].ref - plan[j].milieu) / MIN;
@@ -125,13 +158,13 @@ export function associer(reel, plan) {
     if (!i || !j) { c[i][j] = (i + j) * SEUL; continue; }
     c[i][j] = Math.min(c[i - 1][j] + SEUL, c[i][j - 1] + SEUL, c[i - 1][j - 1] + ecart(i - 1, j - 1));
   }
-  const paires = [];
-  for (let i = n, j = m; i || j;) {
-    if (i && j && c[i][j] === c[i - 1][j - 1] + ecart(i - 1, j - 1)) paires.push([reel[--i], plan[--j]]);
-    else if (i && c[i][j] === c[i - 1][j] + SEUL) paires.push([reel[--i], null]);
-    else paires.push([null, plan[--j]]);
+  const paires = new Map();
+  for (let i = n, j = m; i && j;) {
+    if (c[i][j] === c[i - 1][j - 1] + ecart(i - 1, j - 1)) paires.set(plan[--j], reel[--i]);
+    else if (c[i][j] === c[i - 1][j] + SEUL) i--;
+    else j--;
   }
-  return paires.reverse();
+  return paires;
 }
 
 export function journeeEnTranches(k, maintenant = Date.now()) {
@@ -142,24 +175,62 @@ export function journeeEnTranches(k, maintenant = Date.now()) {
     const x = reel[reel.length - 1], q = suivi(maintenant).prochain;
     if (x.attente && q) x.ref = Math.min(b - 1, Math.max(maintenant, (q.de + q.a) / 2));
   }
-  const duJour = reel.filter((r) => r.ref >= a && r.ref < b);
-  const vive = auj && duJour.length && duJour[duJour.length - 1].derniere && (duJour[duJour.length - 1].attente || maintenant - duJour[duJour.length - 1].ref < 14 * HEURE) ? duJour[duJour.length - 1] : null;
-  // Une tranche créée par les parents ne prend la place d'aucune tranche prévue : elle se glisse à son heure.
-  const paires = associer(duJour.filter((r) => !r.plus), plan);
-  for (const r of duJour.filter((x) => x.plus)) {
-    let i = paires.findLastIndex(([x]) => x && x.ref <= r.ref) + 1;
-    while (i < paires.length && !paires[i][0] && paires[i][1].milieu < r.ref) i++;
-    paires.splice(i, 0, [r, null]);
+  const duJour = reel.filter((r) => (r.jour ? r.jour === k : r.ref >= a && r.ref < b)), derniere = duJour.at(-1);
+  const vive = auj && derniere?.derniere && (derniere.attente || maintenant - derniere.ref < 14 * HEURE) ? derniere : null;
+
+  // D'abord les tranches que vous avez rangées vous-mêmes, puis les autres au plus proche.
+  const paires = new Map(), prises = new Set();
+  for (const r of duJour) { const p = r.moment && plan.find((x) => x.cle === r.moment); if (p && !paires.has(p)) { paires.set(p, r); prises.add(r); } }
+  for (const [p, r] of associer(duJour.filter((r) => !r.plus && !r.moment), plan.filter((x) => !paires.has(x)))) { paires.set(p, r); prises.add(r); }
+  const lignes = plan.map((p) => [paires.get(p) || null, p]);
+  // Celles qui restent, et celles que vous avez créées, se glissent à leur heure.
+  for (const r of duJour.filter((x) => !prises.has(x))) {
+    let i = lignes.findLastIndex(([x]) => x && x.ref <= r.ref) + 1;
+    while (i < lignes.length && !lignes[i][0] && lignes[i][1].milieu < r.ref) i++;
+    lignes.splice(i, 0, [r, null]);
   }
-  const lignes = paires.map(([r, p]) => {
+  // Un petit mot, un médicament… mis d'avance dans un moment qui n'a pas commencé.
+  const avance = store.evenements().filter((e) => !['bib', 'repas', 'dodo', 'couche', 'tranche'].includes(e.k) && dansDe(e).slice(0, 11) === `${k}:` && !reel.some((r) => r.autres.includes(e)));
+  const dAvance = (cle) => avance.filter((e) => dansDe(e).slice(11) === cle);
+  const l = lignes.map(([r, p]) => {
     const etat = r ? (r === vive ? 'cours' : 'passe') : !auj || p.a + 45 * MIN < maintenant || (vive && p.milieu < vive.ref) ? 'vide' : 'avenir';
-    return { id: p ? `p${plan.indexOf(p)}` : r.marque ? `m${r.marque.id}` : `r${r.debut}`, reel: r, prevu: p, etat, nom: r?.marque?.nom || p?.nom || 'En plus' };
+    const autres = [...(r?.autres || []), ...(p ? dAvance(p.cle) : [])].sort(parHeure);
+    return ligne(r, p, etat, autres, p ? `p${plan.indexOf(p)}` : r.marque ? `m${r.marque.id}` : `r${r.debut}`);
   });
+  for (const nom of new Set(avance.map((e) => dansDe(e).slice(11)))) if (!plan.some((p) => p.cle === nom)) l.push({ ...ligne(null, null, 'vide', dAvance(nom), `n${l.length}`), nom: nom.replace(/~\d+$/, ''), moment: nom });
   // Une journée pas encore commencée à la première note : tout ce qui précède n'est pas « manqué ».
-  if (auj && !duJour.length) lignes.forEach((l) => { if (l.etat === 'vide') l.etat = 'avant'; });
-  else if (duJour.length) { const i = lignes.findIndex((l) => l.reel); if (!reel.some((r) => r.ref < a)) lignes.slice(0, i).forEach((l) => { l.etat = 'avant'; }); }
-  const cours = lignes.find((l) => l.etat === 'cours') || null;
-  return { k, a, b, auj, plan, lignes, cours, suivante: lignes.find((l) => l.etat === 'avenir') || null, reel: duJour };
+  if (auj && !duJour.length) l.forEach((x) => { if (x.etat === 'vide') x.etat = 'avant'; });
+  else if (duJour.length && !reel.some((r) => r.ref < a)) l.slice(0, l.findIndex((x) => x.reel)).forEach((x) => { x.etat = 'avant'; });
+  return { k, a, b, auj, plan, lignes: l, cours: l.find((x) => x.etat === 'cours') || null, suivante: l.find((x) => x.etat === 'avenir') || null, reel: duJour };
+}
+function ligne(r, p, etat, autres, id) {
+  const notes = [...(r ? [...r.repas, ...r.couches, ...r.dodos.map((d) => d.e)] : []), ...autres].sort(parHeure);
+  return { id, reel: r, prevu: p, etat, autres, notes, nom: r?.marque?.nom || p?.nom || r?.moment?.replace(/~\d+$/, '') || 'En plus' };
+}
+
+/** Ce qu'une note doit garder dans `dans` pour rester dans cette tranche. */
+export function placeDans(l, k) {
+  const r = l.reel, tenue = r && (r.moment ? `${r.jour}:${r.moment}` : r.plus ? `=${r.marque.id}` : ancre(r) && `=${ancre(r).id}`);
+  return tenue || (l.prevu ? `${k}:${l.prevu.cle}` : l.moment ? `${k}:${l.moment}` : undefined);
+}
+/** La note qui porte le nom d'une tranche. */
+export const ancre = (r) => r.repas[0] || r.dodos.find((d) => !d.suite)?.e || r.couches.find((e) => estMoment(dansDe(e)));
+
+/** Un moment choisi garde sa journée, sauf si l'heure notée est celle d'une journée d'avant (la nuit, racontée le matin). */
+export function bonJour(dans, t) {
+  if (!estMoment(dans)) return dans;
+  const k = journee(t, profil().debut);
+  return k < dans.slice(0, 10) ? k + dans.slice(10) : dans;
+}
+
+/** La tranche où se trouve une note : { l, j }. */
+export function trancheDe(e) {
+  const k = journee(e.t, profil().debut), d = dansDe(e);
+  for (const x of new Set([...(estMoment(d) ? [d.slice(0, 10)] : []), k, decaleCle(k, -1), decaleCle(k, 1)])) {
+    const j = journeeEnTranches(x), l = j.lignes.find((y) => y.notes.some((n) => n.id === e.id));
+    if (l) return { l, j };
+  }
+  return null;
 }
 
 /* --- Mots courts --------------------------------------------------------------- */

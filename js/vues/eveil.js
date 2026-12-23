@@ -1,9 +1,9 @@
-/* Grandir : les conseils de son âge, la santé, les premières fois. */
+/* Éveil : les conseils de son âge, la santé, les premières fois. */
 import * as store from '../store.js';
 import { icone } from '../icones.js';
 import { h, s, nb, ageActuel, etape, profil } from '../commun.js';
-import { ETAPES, SIGNES, RDV, PREMIERES } from '../contenu.js';
-import { ajoutMois, cle, dateCourte, dateLongue, deCle, joursEntre, age } from '../age.js';
+import { ETAPES, SIGNES, RDV, PREMIERES, CONSEILS } from '../contenu.js';
+import { ajoutMois, cle, dateCourte, dateLongue, deCle, joursEntre, age, HEURE } from '../age.js';
 import { feuille, fermer, dire } from '../feuilles.js';
 import { fee } from '../fees.js';
 import { look } from '../commun.js';
@@ -15,14 +15,20 @@ function chemin(e, act) {
   return `<div class="chemin" data-defile role="group" aria-label="Les étapes">${ETAPES.map((x) => { const quand = ETAPES.indexOf(x) - ETAPES.indexOf(act); return `<button class="astre ${quand < 0 ? 'astre--passe' : quand === 0 ? 'astre--la' : ''}" data-a="etape:${x.de}" aria-pressed="${x === e}">${icone('etoile')}<b>${plage(x)}</b></button>`; }).join('')}</div>`;
 }
 
+/** Un conseil de son âge, qui change deux fois par jour. */
+function conseil() {
+  const m = ageActuel().mois, l = CONSEILS.filter(([a, b]) => m >= a && m < b);
+  return l.length ? `<p class="conseil">${l[Math.floor(Date.now() / (12 * HEURE)) % l.length][2]}</p>` : '';
+}
+
 function sonAge(ui) {
   const act = etape(), e = ETAPES.find((x) => x.de === ui.etape) || act, i = ETAPES.indexOf(e) - ETAPES.indexOf(act);
   const poids = store.evenements('poids').filter((x) => x.kg).pop();
   const appert = i === 0 && poids && ageActuel().mois < 5 ? Math.round((poids.kg * 100 + 200) / 10) * 10 : 0;
   return `${chemin(e, act)}
     <section class="etape-tete etape-tete--${e.ailes}"><div class="etape-tete__fee">${fee(look(e))}</div><div><p>${i === 0 ? 'En ce moment' : i > 0 ? `À partir du ${dateCourte(ajoutMois(profil().naissance, e.de))}` : 'C’était avant'}</p><h2>${e.nom}</h2></div></section>
-    <p class="chapeau">${e.accroche}</p>
-    <dl class="reperes"><div><dt>Biberons</dt><dd>${e.lait.nb}</dd><dd>de ${e.lait.ml}</dd></div><div><dt>Lait par jour</dt><dd>${e.de >= 6 && e.de < 12 ? '500 ml' : `${e.lait.jour[0]}–${e.lait.jour[1]}`}</dd><dd>${e.de >= 6 && e.de < 12 ? 'au minimum' : 'ml environ'}</dd></div><div><dt>Sommeil</dt><dd>${e.sommeil}</dd><dd>sur 24 h</dd></div><div><dt>Éveil</dt><dd>${dur(e.eveil[0])}</dd><dd>à ${dur(e.eveil[1])} d’affilée</dd></div></dl>
+    <p class="chapeau">${e.accroche}</p>${i === 0 ? conseil() : ''}
+    <dl class="reperes"><div><dt>Biberons</dt><dd>${e.lait.nb}</dd><dd>de ${e.lait.ml}</dd></div><div><dt>Lait par jour</dt><dd>${e.de >= 6 && e.de < 12 ? '500 ml' : `${e.lait.jour[0]}–${e.lait.jour[1]}`}</dd><dd>${e.de >= 6 && e.de < 12 ? 'au minimum' : 'ml environ'}</dd></div><div><dt>Sommeil</dt><dd>${e.sommeil}</dd><dd>sur 24 h</dd></div><div><dt>Éveillée</dt><dd>${dur(e.eveil[0])}</dd><dd>à ${dur(e.eveil[1])} d’affilée</dd></div></dl>
     ${appert ? `<p class="info">À ${String(poids.kg).replace('.', ',')} kg, la règle d’Appert donne environ ${appert} à ${appert + 50} ml par jour. Une moyenne, pas un objectif.</p>` : ''}
     <section class="bloc"><h2>Ce qui change</h2><div class="carte carte--soleil"><ul class="liste">${li(e.nouveau)}</ul></div></section>
     <section class="bloc"><h2>On peut</h2><div class="carte carte--oui"><ul class="liste liste--oui">${li(e.oui)}</ul></div></section>
@@ -59,7 +65,7 @@ function premieres() {
     <section class="bloc"><h2>${vecues.length ? 'Bientôt peut-être' : 'Pour commencer'}</h2><div class="lignes">${avenir.map((x) => `<button class="ligne" data-a="premiere:${h(x.id)}">${icone('etoile')}<span><b>${h(x.nom)}</b></span>${icone('plus', 'ico--p')}</button>`).join('')}<button class="ligne" data-a="premiere:nouvelle">${icone('crayon')}<span><b>Une autre première fois</b></span>${icone('plus', 'ico--p')}</button></div></section>`;
 }
 
-export function grandir(ui) {
+export function eveil(ui) {
   const p = ui.partie || 'age';
   return `<div class="choix choix--3" role="group" aria-label="Que voir ?">${[['age', 'Son âge'], ['sante', 'Santé'], ['premieres', 'Premières fois']].map(([k, t]) => `<button data-a="partie:${k}" aria-pressed="${k === p}">${t}</button>`).join('')}</div>${p === 'age' ? sonAge(ui) : p === 'sante' ? sante() : premieres()}`;
 }

@@ -1,11 +1,11 @@
-/* Les rituels du matin, du soir et de la nuit : une liste à cocher, partagée. */
+/* Les rituels du matin et du soir : une liste à cocher, partagée. */
 import * as store from '../store.js';
 import { icone } from '../icones.js';
-import { h, ageActuel, jourActuel } from '../commun.js';
+import { h, ageActuel, jourActuel, profil } from '../commun.js';
 import { RITUELS, SOINS } from '../contenu.js';
 import { feuille, fermer, dire } from '../feuilles.js';
 
-export const rituelDuMoment = () => { const x = new Date().getHours(); return x >= 6 && x < 14 ? 'matin' : x >= 14 && x < 23 ? 'soir' : 'nuit'; };
+export const rituelDuMoment = () => { const x = new Date().getHours(); return x >= profil().debut && x < 14 ? 'matin' : 'soir'; }; // tôt le matin, c'est encore la soirée d'hier
 const court = (t) => { let x = 5381; for (const c of t) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x.toString(36); };
 
 const deSonAge = (l) => { const m = ageActuel().mois; return l.filter(([, a = 0, b = 999]) => m >= a && m < b).map(([t]) => t); };
@@ -40,7 +40,7 @@ export function cocher(quoi, i) {
 export function rituels(ui) {
   const quoi = ui.rituel || rituelDuMoment(), R = RITUELS[quoi], l = etapesDe(quoi), a = avancement(quoi);
   const berceuse = store.reglage('berceuse', ''), mots = store.reglage('mots', '');
-  return `<div class="choix choix--3" role="group" aria-label="Quel rituel ?">${Object.entries(RITUELS).map(([k, r]) => `<button data-a="rituel:${k}" aria-pressed="${k === quoi}">${r.titre}</button>`).join('')}</div>
+  return `<div class="choix" role="group" aria-label="Quel rituel ?">${Object.entries(RITUELS).map(([k, r]) => `<button data-a="rituel:${k}" aria-pressed="${k === quoi}">${r.titre}</button>`).join('')}</div>
     <section class="carte carte--rituel carte--${quoi}">
       <div class="rituel__tete"><div><h2>${R.titre}</h2><p>${R.quand}</p></div><p class="rituel__nb"><b>${a.fait}</b> / ${a.total}</p></div>
       <ol class="coches">${l.map((t, i) => { const f = estCoche(quoi, t); return `<li><button class="etape" role="checkbox" aria-checked="${!!f}" data-a="cocher:${quoi}:${i}"><span class="etape__o">${icone('ok')}</span><span>${h(t)}</span>${f?.par ? `<small>${h(f.par.slice(0, 8))}</small>` : ''}</button></li>`; }).join('')}</ol>
