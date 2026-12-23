@@ -5,20 +5,21 @@ import * as store from './store.js';
 import * as sync from './sync.js';
 import { cle, joursEntre } from './age.js';
 import { fee } from './fees.js';
-import { h, sonNom, ageActuel, etape, look, profil, suivi, TYPES } from './commun.js';
+import { h, sonNom, ageActuel, etape, look, profil, suivi, jourActuel, TYPES } from './commun.js';
 import { ETAPES } from './contenu.js';
 import { preparer, paillettes, paillettesSur, envol, transformation, reduit } from './magie.js';
 import { noter, menu, urgence, endormir, reveiller, dire, surNote, feuilleOuverte } from './feuilles.js';
 import { accueil, resumeMedecin } from './vues/accueil.js';
-import { carnet } from './vues/carnet.js';
+import { semaine } from './vues/semaine.js';
+import { adapter } from './vues/journee.js';
 import { rituels, cocher, editerRituel, editerTexte } from './vues/rituels.js';
 import { grandir, dateRdv, editerPremiere } from './vues/grandir.js';
-import { reglages, relier, etatSync, lireLocal } from './vues/reglages.js';
-import { bienvenue } from './vues/bienvenue.js';
+import { reglages, inviter, etatSync, lireLocal } from './vues/reglages.js';
+import { bienvenue, installerIci, surInstallable } from './vues/bienvenue.js';
 
 const $ = (q, c = document) => c.querySelector(q);
 const racine = document.documentElement;
-const VUES = { accueil, carnet, rituels, grandir };
+const VUES = { accueil, semaine, rituels, grandir };
 const ui = { vue: 'accueil', graph: {}, neuf: [] };
 let dernierHtml = '', dernierCiel = '';
 
@@ -49,6 +50,7 @@ function etatDuLien() { const b = $('#lien'), m = sync.statut.mode; b.dataset.mo
 
 function rendre(entree) {
   if (!store.reglage('profil')) return;
+  document.body.toggleAttribute('data-passe', ui.vue === 'accueil' && !!ui.jour);
   ambiance(); ciel();
   const z = $('#vue'), html = VUES[ui.vue](ui);
   if (html === dernierHtml && !entree) return;
@@ -63,7 +65,7 @@ function rendre(entree) {
 }
 function aller(vue, detail) {
   const change = ui.vue !== vue;
-  if (vue === 'carnet' && change) ui.jour = null;
+  if (vue === 'accueil') { ui.jour = null; ui.tranche = null; }
   if (vue === 'grandir') { if (detail) ui.partie = detail; if (change) ui.etape = undefined; }
   if (vue === 'rituels') ui.rituel = detail || (change ? undefined : ui.rituel);
   ui.vue = vue;
@@ -76,11 +78,13 @@ function aller(vue, detail) {
 /* --- Gestes ------------------------------------------------------------------- */
 let cible = null; // le bouton touché
 const gestes = {
-  aller, noter: (k) => noter(k), menu, urgence, relier: () => relier(), reglages: () => reglages(() => { rendre(); }),
+  aller, noter: (k) => noter(k), menu, urgence, inviter: () => inviter(), installer: () => installerIci(), adapter: () => adapter(), reglages: () => reglages(() => { rendre(); }),
   dort: () => endormir(), reveil: () => { const d = suivi().dort; if (d) reveiller(d); },
   corriger: (id) => { const e = store.lireFiche(id); if (e) noter(e.k, e); },
   vu: () => { paillettesSur(cible, 10); ui.neuf = []; vuMaintenant(); rendre(); },
-  jour: (k) => { ui.jour = k; rendre(); }, tableau: () => { ui.tableau = !ui.tableau; rendre(); },
+  ajouter: (k, t, fin) => noter(k, null, +t, fin ? +fin : undefined),
+  tranche: (id) => { ui.tranche = ui.tranche === id ? null : id; rendre(); },
+  jour: (k) => { if (ui.vue !== 'accueil') aller('accueil'); ui.jour = k === jourActuel() ? null : k; ui.tranche = null; rendre(true); },
   graph: (c, k) => { ui.graph[c] = k; rendre(); }, rituel: (k) => { ui.rituel = k; rendre(true); },
   cocher: (q, i) => { const r = cible.getBoundingClientRect(), fini = cocher(q, +i); paillettes(r.left + 26, r.top + r.height / 2, 12, { vitesse: 120 }); if (fini) transformation({ look: look(), titre: { matin: 'Bonjour, petite fée', soir: 'Rituel accompli', nuit: 'Douce nuit' }[q], texte: { matin: 'La journée peut commencer.', soir: 'Chut… elle s’endort dans sa poussière d’étoiles.', nuit: 'Vous pouvez aller dormir aussi.' }[q] }); },
   'editer-rituel': editerRituel, texte: editerTexte, partie: (k) => { ui.partie = k; rendre(true); }, etape: (d) => { ui.etape = +d; rendre(); },
@@ -108,6 +112,8 @@ let premiereSynchro = true;
 store.sur(({ local, fiches }) => {
   rendre();
   if (local) return;
+  const arrive = fiches.find((f) => f.id.startsWith('tel-') && !f.x && f.nom && f.nom !== store.moi() && Date.now() - f.u < 120000);
+  if (arrive && !feuilleOuverte()) dire(`${arrive.nom} a rejoint le carnet`);
   const autres = fiches.filter((f) => f.id.startsWith('e-') && !f.x && f.par && f.par !== store.moi() && TYPES[f.k]);
   if (!autres.length) return;
   const vu = +(localStorage.getItem('pf-vu') || 0);
@@ -138,11 +144,12 @@ async function demarrer() {
   ambiance();
   preparer($('#magie'));
   await store.ouvrirCarnet();
+  surInstallable(() => rendre());
   navigator.storage?.persist?.().catch(() => {}); // demande au téléphone de ne pas faire le ménage ici
   await sync.demarrer();
   etatDuLien();
   const invite = sync.lireCode(location.hash);
-  if (!store.reglage('profil') || !store.moi() || (invite && !sync.estConnecte())) bienvenue($('#bienvenue'), () => ouvrir(true));
+  if (!store.reglage('profil') || !store.moi() || (invite && sync.codeActuel() !== invite)) bienvenue($('#bienvenue'), () => ouvrir(true));
   else { if (invite) history.replaceState(null, '', location.pathname); ouvrir(); }
   setInterval(() => { if (!document.hidden && !feuilleOuverte()) rendre(); }, 15000);
   let jour = cle(new Date());

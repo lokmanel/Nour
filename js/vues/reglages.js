@@ -2,7 +2,8 @@
 import * as store from '../store.js';
 import * as sync from '../sync.js';
 import { icone } from '../icones.js';
-import { h, profil, look, etape, reperesLait, LOOK, sonNom } from '../commun.js';
+import { h, profil, look, etape, reperesLait, LOOK } from '../commun.js';
+import { generate } from '../tiers/qr.js';
 import { PEAUX, CHEVEUX, COIFFURES, fee } from '../fees.js';
 import { feuille, fermer, dire } from '../feuilles.js';
 import { cle, hm } from '../age.js';
@@ -12,7 +13,7 @@ export const lireLocal = (k, d) => { try { return localStorage.getItem(k) || d; 
 
 export function etatSync() {
   const x = sync.statut;
-  return { seul: 'Ce téléphone est seul pour l’instant', ok: `À jour, vérifié à ${hm(x.le || Date.now())}`, envoi: 'Envoi en cours', attente: x.message, horsligne: x.message, cle: x.message }[x.mode];
+  return { seul: 'Ce téléphone est seul pour l’instant', ok: `À jour, vérifié à ${hm(x.le || Date.now())}`, envoi: 'Synchronisation…', horsligne: x.message }[x.mode];
 }
 
 export function reglages(rafraichir) {
@@ -21,7 +22,7 @@ export function reglages(rafraichir) {
     titre: 'Réglages',
     contenu: `
       <section class="regl"><h3>Vos deux téléphones</h3><p class="petit" data-etat>${etatSync()}</p>
-        ${sync.estConnecte() ? `<button class="bouton bouton--plein bouton--large" data-r="inviter">${icone('partage')} Inviter l’autre téléphone</button><button class="lien" data-r="couper">Déconnecter ce téléphone</button>` : `<button class="bouton bouton--plein bouton--large" data-r="relier">Relier les deux téléphones</button>`}</section>
+        ${sync.accompagne() ? `<p>Dans ce carnet : <b>${[...new Set(sync.telephones().map((t) => t.nom))].map(h).join(', ')}</b></p>` : ''}<button class="bouton ${sync.accompagne() ? 'bouton--doux' : 'bouton--plein'} bouton--large" data-r="inviter">${icone('partage')} ${sync.accompagne() ? 'Inviter un autre téléphone' : 'Inviter l’autre parent'}</button>${sync.estConnecte() ? '<button class="lien" data-r="couper">Arrêter le partage sur ce téléphone</button>' : ''}</section>
       <section class="regl"><h3>Qui note, sur ce téléphone ?</h3><input class="saisie" name="moi" maxlength="20" value="${h(store.moi())}" aria-label="Votre nom"></section>
       <section class="regl"><h3>Elle</h3><div class="deux"><label class="champ"><span class="champ__nom">Prénom</span><input class="saisie" name="nom" maxlength="30" value="${h(p.nom)}"></label><label class="champ"><span class="champ__nom">Née le</span><input class="saisie" type="date" name="nee" value="${p.naissance}" max="${cle(new Date())}"></label></div></section>
       <section class="regl"><h3>Lait par jour</h3><p class="petit">Laissez vide pour suivre son âge (${auto[0]} à ${auto[1]} ml). Sinon, le repère de votre pédiatre.</p><div class="deux"><label class="champ"><span class="champ__nom">De (ml)</span><input class="saisie" name="mini" inputmode="numeric" value="${r?.[0] || ''}"></label><label class="champ"><span class="champ__nom">À (ml)</span><input class="saisie" name="maxi" inputmode="numeric" value="${r?.[1] || ''}"></label></div></section>
@@ -35,7 +36,7 @@ export function reglages(rafraichir) {
     pret(f) {
       const v = (n) => f.querySelector(`[name=${n}]`).value.trim();
       const garder = () => {
-        if (v('moi')) store.devenir(v('moi'));
+        if (v('moi') && v('moi') !== store.moi()) { store.devenir(v('moi')); sync.sePresenter(); }
         const nee = v('nee') || p.naissance;
         if (v('nom') !== p.nom || nee !== p.naissance) store.regler('profil', { nom: v('nom'), naissance: nee });
         const a = parseInt(v('mini'), 10), b = parseInt(v('maxi'), 10), n = a > 0 && b >= a ? [a, b] : null;
@@ -52,8 +53,8 @@ export function reglages(rafraichir) {
         const quoi = e.target.closest('[data-r]')?.dataset.r; if (!quoi) return;
         if (quoi === 'photo') { f.querySelector('[data-photo]').click(); return; }
         garder();
-        if (quoi === 'relier') relier(); if (quoi === 'inviter') inviter(); if (quoi === 'fee') habiller();
-        if (quoi === 'couper') { sync.deconnecter(); fermer(); dire('Téléphone déconnecté, le carnet reste ici'); }
+        if (quoi === 'inviter') inviter(); if (quoi === 'fee') habiller();
+        if (quoi === 'couper') { sync.deconnecter(); fermer(); dire('Partage arrêté, le carnet reste sur ce téléphone'); }
         if (quoi === 'sans-photo') { store.supprimer('photo'); fermer(); }
         if (quoi === 'exporter') telecharger(`petite-fee-${cle(new Date())}.json`, store.exporter());
       });
@@ -64,18 +65,24 @@ export function reglages(rafraichir) {
   });
 }
 
-/** Image personnelle : réduite sur le téléphone, rangée dans le carnet privé, jamais dans le code du site. */
+/** Image personnelle : réduite sur le téléphone, puis chiffrée comme le reste. Jamais dans le code du site. */
+const LOURD = 200000;
 async function reduire(fichier) {
   const url = URL.createObjectURL(fichier);
   try {
     const img = new Image(); img.src = url; await img.decode();
-    const k = Math.min(1, 720 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const w = c.toDataURL('image/webp', 0.85); // garde la transparence ; Safari rend du PNG s'il ne sait pas faire
-    if (w.startsWith('data:image/webp')) return w;
-    const png = c.toDataURL('image/png');
-    return png.length < 600000 ? png : c.toDataURL('image/jpeg', 0.82);
+    for (const taille of [720, 560, 420, 300]) {
+      const k = Math.min(1, taille / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+      const w = c.toDataURL('image/webp', 0.85); // Safari rend du PNG s'il ne sait pas faire
+      if (w.startsWith('data:image/webp') && w.length < LOURD) return w;
+      const png = c.toDataURL('image/png'); if (png.length < LOURD) return png;
+      const p = x.getImageData(0, 0, c.width, c.height).data; let plein = true;
+      for (let i = 3; i < p.length && plein; i += 4) if (p[i] < 250) plein = false;
+      if (plein) { const j = c.toDataURL('image/jpeg', 0.82); if (j.length < LOURD) return j; }
+    }
+    throw new Error('trop lourde');
   } finally { URL.revokeObjectURL(url); }
 }
 export function telecharger(nom, texte) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'application/json' })); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -96,39 +103,36 @@ function habiller() {
   });
 }
 
-/* --- Relier les deux téléphones ---------------------------------------------- */
-const LIEN_DEPOT = `https://github.com/new?name=${sync.DEPOT}&visibility=private&description=${encodeURIComponent('Le carnet de notre petite fée (données privées)')}`;
-const LIEN_CLE = `https://github.com/settings/personal-access-tokens/new?name=${encodeURIComponent('Petite Fee')}&description=${encodeURIComponent('Synchro du carnet entre nos deux telephones')}&expires_in=none&contents=write`;
-export function relier(code = '') {
-  feuille({
-    titre: 'Relier vos deux téléphones', sous: 'Une seule fois, sur un seul téléphone. Environ trois minutes.', qui: 'solea',
-    contenu: `<ol class="etapes">
-        <li><b>Un tiroir privé pour le carnet</b><p>Sur GitHub, vérifiez que « Private » est coché, puis « Create repository ».</p><a class="bouton bouton--doux" href="${LIEN_DEPOT}" target="_blank" rel="noopener">Créer le dépôt privé</a></li>
-        <li><b>Une clé qui n’ouvre que ce tiroir</b><p>Dans « Repository access », choisissez « Only select repositories », puis <b>${sync.DEPOT}</b>. Descendez, « Generate token », et copiez la clé.</p><a class="bouton bouton--doux" href="${LIEN_CLE}" target="_blank" rel="noopener">Créer la clé</a></li>
-        <li><b>On colle la clé ici</b><input class="saisie" name="cle" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" value="${h(code)}" aria-label="Clé GitHub"></li></ol>
-      <p class="petit">Déjà relié sur l’autre téléphone ? Demandez-lui le lien d’invitation et collez-le ici.</p>
-      <p class="erreur" role="alert" hidden></p><div class="feuille__pied"><button class="bouton bouton--plein" data-ok>Relier</button></div>`,
-    pret(f) {
-      const ok = f.querySelector('[data-ok]'), err = f.querySelector('.erreur');
-      ok.addEventListener('click', async () => {
-        err.hidden = true; ok.disabled = true; ok.textContent = 'Vérification…';
-        const val = f.querySelector('[name=cle]').value;
-        try { await sync.connecter(sync.lireCode(val) || { t: val }); fermer(); inviter(true); }
-        catch (e) { err.textContent = e.message; err.hidden = false; ok.disabled = false; ok.textContent = 'Relier'; }
-      });
-    },
-  });
+/* --- Inviter l'autre parent -------------------------------------------------- */
+function dessinQr(texte) {
+  const q = generate(texte), n = q.size; let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.get(x, y)) d += `M${x} ${y}h1v1h-1z`;
+  return `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="QR code de l’invitation" shape-rendering="crispEdges"><rect x="-3" y="-3" width="${n + 6}" height="${n + 6}" fill="#fff"/><path d="${d}" fill="#2b0f4a"/></svg>`;
 }
-export function inviter(neuf) {
-  const lien = sync.lienInvitation();
-  feuille({
-    titre: neuf ? 'C’est relié' : 'Inviter l’autre téléphone', sous: 'Envoyez-lui ce lien par message. À lui, et à personne d’autre.', qui: 'solea',
-    contenu: `<p>Ce lien contient la clé du carnet : celui qui l’a peut tout lire et tout modifier.</p><button class="bouton bouton--plein bouton--large" data-envoyer>${icone('partage')} Envoyer le lien</button><button class="bouton bouton--doux bouton--large" data-copier>Copier le lien</button>
-      <div class="encart encart--soleil"><b>Sur iPhone</b> : une fois le lien ouvert dans Safari, « Partager », puis « Sur l’écran d’accueil ». Si l’app demande un code en s’ouvrant, on y colle le même lien.</div>`,
-    pret(f) {
-      const copier = async () => { try { await navigator.clipboard.writeText(lien); dire('Lien copié'); } catch { prompt('Copiez ce lien :', lien); } };
-      f.querySelector('[data-copier]').addEventListener('click', copier);
-      f.querySelector('[data-envoyer]').addEventListener('click', async () => { if (!navigator.share) return copier(); try { await navigator.share({ title: 'Petite Fée', text: `Le carnet de ${sonNom() === 'Notre petite fée' ? 'notre petite fée' : sonNom()}`, url: lien }); } catch { /* fermé */ } });
-    },
+export function inviter() {
+  const f = feuille({
+    titre: 'Inviter l’autre parent', sous: 'Un carnet, deux téléphones, à jour en direct', qui: 'solea',
+    contenu: '<div class="invite"><span class="tourne"></span><p>Je prépare votre carnet partagé…</p></div>',
+    apres: () => arret?.(),
   });
+  const z = f.querySelector('.invite');
+  let arret = null;
+  const pret = () => {
+    const lien = sync.lienInvitation(), deja = sync.accompagne();
+    z.innerHTML = `<p class="invite__dit">Vous êtes côte à côte ? <b>L’autre téléphone scanne ce code avec son appareil photo.</b></p><div class="invite__qr">${dessinQr(lien)}</div>
+      <button class="bouton bouton--plein bouton--large" data-envoyer>${icone('partage')} Envoyer le lien</button><button class="lien" data-copier>Copier le lien</button>
+      <p class="petit">Le lien ouvre tout le carnet : envoyez-le seulement à l’autre parent. Vos notes voyagent chiffrées par des relais publics gratuits, et seuls vos téléphones ont la clé.</p>`;
+    const copier = async () => { try { await navigator.clipboard.writeText(lien); dire('Lien copié'); } catch { const c = document.createElement('input'); c.className = 'saisie'; c.readOnly = true; c.value = lien; z.append(c); c.select(); dire('Copiez le lien affiché en bas'); } };
+    z.querySelector('[data-copier]').addEventListener('click', copier);
+    z.querySelector('[data-envoyer]').addEventListener('click', async () => { if (!navigator.share) return copier(); try { await navigator.share({ title: 'Petite Fée', text: 'Le carnet de notre fille, à deux :', url: lien }); } catch { /* fermé */ } });
+    // Dès que l'autre arrive, on le dit.
+    arret = store.sur(() => {
+      if (deja || !sync.accompagne()) return;
+      arret(); arret = null;
+      const qui = sync.telephones().filter((t) => t.nom !== store.moi()).map((t) => t.nom).pop() || 'L’autre téléphone';
+      z.innerHTML = `<div class="invite__ok">${fee({ ...look(etape()) })}</div><h3>${h(qui)} a rejoint le carnet</h3><p>Tout ce que l’un note apparaît chez l’autre, en direct.</p><button class="bouton bouton--plein bouton--large" data-ferme>Parfait</button>`;
+    });
+  };
+  const lancer = () => sync.creer().then(pret).catch((e) => { z.innerHTML = `<p class="erreur">${h(e.message)}</p><button class="bouton bouton--plein bouton--large">Réessayer</button>`; z.querySelector('button').onclick = () => { z.innerHTML = '<span class="tourne"></span>'; lancer(); }; });
+  lancer();
 }

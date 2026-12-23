@@ -45,12 +45,12 @@ export function journee(ts, debut = 7) {
 export const debutJournee = (k, debut = 7) => { const d = deCle(k, debut); d.setMinutes(0, 0, 0); return +d; };
 export const finJournee = (k, debut = 7) => debutJournee(decaleCle(k, 1), debut);
 
-export const hm = (ts) => { const d = new Date(ts); return `${d.getHours()} h ${deux(d.getMinutes())}`; };
+export const hm = (ts) => { const d = new Date(ts); return `${d.getHours()}\u00a0h\u00a0${deux(d.getMinutes())}`; }; // espaces insécables : une heure ne se coupe pas
 export function duree(ms) {
   const m = Math.max(0, Math.round(ms / MIN));
-  if (m < 60) return `${m} min`;
+  if (m < 60) return `${m}\u00a0min`;
   const h = Math.floor(m / 60), r = m % 60;
-  return r ? `${h} h ${deux(r)}` : `${h} h`;
+  return r ? `${h}\u00a0h\u00a0${deux(r)}` : `${h}\u00a0h`;
 }
 export const dateLongue = (k) => deCle(k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 export const dateCourte = (k) => deCle(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });

@@ -1,12 +1,12 @@
 /* L'app s'ouvre même sans réseau. Réseau d'abord (toujours la dernière version), copie gardée sinon. */
-const CACHE = 'petite-fee-1';
+const CACHE = 'petite-fee-2';
 const COQUE = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/fees.css', 'fonts/bagel-fat-one.woff2', 'fonts/fredoka.woff2', 'fonts/nunito.woff2', 'icones/icone.svg', 'icones/icone-180.png', 'icones/icone-192.png',
-  ...['app', 'store', 'sync', 'age', 'contenu', 'commun', 'fees', 'magie', 'icones', 'feuilles', 'vues/accueil', 'vues/carnet', 'vues/rituels', 'vues/grandir', 'vues/reglages', 'vues/bienvenue'].map((f) => `js/${f}.js`)];
+  ...['app', 'store', 'sync', 'age', 'contenu', 'commun', 'fees', 'magie', 'icones', 'feuilles', 'tranches', 'tiers/secp256k1', 'tiers/qr', 'vues/accueil', 'vues/semaine', 'vues/journee', 'vues/rituels', 'vues/grandir', 'vues/reglages', 'vues/bienvenue'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(COQUE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => Promise.all(l.filter((k) => k.startsWith('petite-fee-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // GitHub : jamais en cache
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // rien d'extérieur en cache
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const garde = await cache.match(e.request, { ignoreSearch: true });

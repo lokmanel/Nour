@@ -66,7 +66,8 @@ export function dire(texte, annuler) {
   clearTimeout(minuterie);
   z.innerHTML = `<div class="dire"><span>${h(texte)}</span>${annuler ? '<button type="button">Annuler</button>' : ''}</div>`;
   z.querySelector('button')?.addEventListener('click', () => { annuler(); z.innerHTML = ''; });
-  minuterie = setTimeout(() => { z.firstElementChild?.classList.add('part'); setTimeout(() => { z.innerHTML = ''; }, 200); }, annuler ? 6000 : 3500);
+  const bulle = z.firstElementChild; // on n'efface que celle-ci, pas la suivante
+  minuterie = setTimeout(() => { bulle.classList.add('part'); setTimeout(() => bulle.remove(), 200); }, annuler ? 6000 : 3500);
 }
 
 /* --- Choisir l'heure --------------------------------------------------------- */
@@ -114,7 +115,7 @@ const avecMot = (f) => ({ mot: f.querySelector('[name=mot]')?.value.trim() });
 
 /* --- Biberon : on règle le niveau de lait au doigt ------------------------------- */
 const HAUT = 78, BAS = 232; // zone graduée dans le dessin
-export function noterBiberon(e) {
+export function noterBiberon(e, quand) {
   const mois = ageActuel().mois;
   const dernier = suivi().dernier;
   let ml = e?.ml || dernier?.ml || (mois < 1 ? 90 : 120);
@@ -138,7 +139,7 @@ export function noterBiberon(e) {
         <button type="button" class="rond rond--gros" data-pas="10" aria-label="10 ml de plus">${icone('plus')}</button>
       </div>
       <p class="bibe__ml" aria-live="polite"><b></b> ml</p>
-      ${heureHtml(e?.t)}${motHtml(e)}${pied(e ? 'Corriger' : 'C’est bu, je note', e)}`,
+      ${heureHtml(e?.t || quand)}${motHtml(e)}${pied(e ? 'Corriger' : 'C’est bu, je note', e)}`,
     pret(f) {
       const zone = f.querySelector('.bibe__dessin'), lait = f.querySelector('.bibe__lait'), txt = f.querySelector('.bibe__ml b');
       const mettre = (n) => { ml = Math.max(10, Math.min(max, Math.round(n / 10) * 10)); lait.style.transform = `translateY(${y(ml)}px)`; txt.textContent = ml; zone.setAttribute('aria-valuenow', ml); zone.setAttribute('aria-valuetext', `${ml} millilitres`); };
@@ -161,15 +162,15 @@ export function noterBiberon(e) {
 export function endormir(t = Date.now()) { return garder('dodo', { t }); }
 export function reveiller(d, fin = Date.now()) { return garder('dodo', { ...d, fin: Math.max(d.t + MIN, fin) }, d); }
 
-export function noterDodo(e) {
-  const enCours = !e && suivi().dort;
+export function noterDodo(e, quand, jusqua) {
+  const enCours = !e && !quand && suivi().dort;
   if (e || !enCours) {
-    const fini = !!e?.fin;
+    const fini = !!e?.fin || !!quand;
     feuille({
-      titre: e ? 'Corriger le dodo' : 'Un dodo', sous: e ? '' : 'Le chrono tourne sur vos deux téléphones', qui: 'selene',
-      contenu: `${e ? '' : `<div class="choix" role="group" aria-label="Quel dodo ?"><button type="button" data-mode="debut" aria-pressed="true">Elle s’endort</button><button type="button" data-mode="fini" aria-pressed="false">Déjà fini</button></div>`}
-        ${heureHtml(e?.t, 'quand', 'Endormie')}<div data-fin ${e ? (fini ? '' : 'hidden') : 'hidden'}>${heureHtml(e ? e.fin || Date.now() : 0, 'fin', 'Réveillée')}</div>
-        ${e && !fini ? '<button type="button" class="lien" data-ajoute-fin>Ajouter l’heure du réveil</button>' : ''}${motHtml(e)}${pied(e ? 'Corriger' : 'Bonne nuit, petite fée', e)}`,
+      titre: e ? 'Corriger le dodo' : 'Un dodo', sous: e || quand ? '' : 'Le chrono tourne sur vos deux téléphones', qui: 'selene',
+      contenu: `${e || quand ? '' : `<div class="choix" role="group" aria-label="Quel dodo ?"><button type="button" data-mode="debut" aria-pressed="true">Elle s’endort</button><button type="button" data-mode="fini" aria-pressed="false">Déjà fini</button></div>`}
+        ${heureHtml(e?.t || quand, 'quand', 'Endormie')}<div data-fin ${fini ? '' : 'hidden'}>${heureHtml(e ? e.fin || Date.now() : jusqua || 0, 'fin', 'Réveillée')}</div>
+        ${e && !fini ? '<button type="button" class="lien" data-ajoute-fin>Ajouter l’heure du réveil</button>' : ''}${motHtml(e)}${pied(e ? 'Corriger' : quand ? 'Noter ce dodo' : 'Bonne nuit, petite fée', e)}`,
       pret(f) {
         let avecFin = fini;
         const ok = f.querySelector('[data-ok]'), zoneFin = f.querySelector('[data-fin]');
@@ -197,11 +198,11 @@ export function noterDodo(e) {
 }
 
 /* --- Couche --------------------------------------------------------------------- */
-export function noterCouche(e) {
+export function noterCouche(e, quand) {
   const b = (cle, txt, on) => `<button type="button" class="gros-choix" data-c="${cle}" ${e ? `aria-pressed="${on}"` : ''}>${icone('couche')}<span>${txt}</span></button>`;
   feuille({
     titre: e ? 'Corriger la couche' : 'Une couche', sous: e ? '' : 'Un toucher et c’est noté', qui: 'ondine',
-    contenu: `${heureHtml(e?.t)}${motHtml(e)}<div class="gros-choix-rang">${b('pipi', 'Pipi', e?.pipi && !e?.selles)}${b('selles', 'Selles', e?.selles && !e?.pipi)}${b('deux', 'Les deux', e?.pipi && e?.selles)}</div>${e ? pied('Garder tel quel', e) : ''}`,
+    contenu: `${heureHtml(e?.t || quand)}${motHtml(e)}<div class="gros-choix-rang">${b('pipi', 'Pipi', e?.pipi && !e?.selles)}${b('selles', 'Selles', e?.selles && !e?.pipi)}${b('deux', 'Les deux', e?.pipi && e?.selles)}</div>${e ? pied('Garder tel quel', e) : ''}`,
     pret(f) {
       const t = lireHeure(f); brancherSuppr(f, e);
       const note = (c, d) => garder('couche', { t: t(), pipi: c !== 'selles' ? 1 : undefined, selles: c !== 'pipi' ? 1 : undefined, ...avecMot(f) }, e, d);
@@ -229,14 +230,15 @@ const AUTRES = {
   poids: { titre: 'Poids et taille', sous: 'À la pesée ou chez le médecin', html: (e) => `<div class="deux">${champ('kg', 'Poids (kg)', e?.kg ? String(e.kg).replace('.', ',') : '', 'inputmode="decimal" placeholder="4,85"')}${champ('cm', 'Taille (cm)', e?.cm ? String(e.cm).replace('.', ',') : '', 'inputmode="decimal" placeholder="56"')}</div>`, lire: (f) => { const kg = nombre(f.querySelector('[name=kg]').value), cm = nombre(f.querySelector('[name=cm]').value); if (!kg && !cm) throw new Error('Indiquez un poids ou une taille'); if (kg > 40) throw new Error('Le poids se note en kilos, par exemple 4,85'); return { kg, cm }; } },
   note: { titre: 'Un petit mot', sous: 'Pour l’autre, ou pour s’en souvenir', html: (e) => `<label class="champ"><span class="sr">Votre mot</span><textarea class="saisie" name="txt" rows="4" maxlength="600" placeholder="Elle a ri pour la première fois en voyant le chat…">${h(e?.mot)}</textarea></label>`, lire: (f) => { const mot = f.querySelector('[name=txt]').value.trim(); if (!mot) throw new Error('Écrivez quelques mots'); return { mot }; }, sansMot: true },
 };
-export function noter(k, e) {
-  if (k === 'bib') return noterBiberon(e);
-  if (k === 'dodo') return noterDodo(e);
-  if (k === 'couche') return noterCouche(e);
+/** e : la fiche à corriger. quand, jusqua : heures proposées pour compléter un moment passé. */
+export function noter(k, e, quand, jusqua) {
+  if (k === 'bib') return noterBiberon(e, quand);
+  if (k === 'dodo') return noterDodo(e, quand, jusqua);
+  if (k === 'couche') return noterCouche(e, quand);
   const a = AUTRES[k];
   feuille({
     titre: a.titre, sous: a.sous, qui: TYPES[k].fee,
-    contenu: `${a.html(e)}${heureHtml(e?.t)}${a.sansMot ? '' : motHtml(e)}${pied(e ? 'Corriger' : 'Noter', e)}`,
+    contenu: `${a.html(e)}${heureHtml(e?.t || quand)}${a.sansMot ? '' : motHtml(e)}${pied(e ? 'Corriger' : 'Noter', e)}`,
     pret(f) {
       a.pret?.(f);
       const l = {}; (a.puces || []).forEach((n) => { l[n] = lirePuces(f, n, e?.[n] ?? a.defaut?.[n]); });

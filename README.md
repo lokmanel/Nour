@@ -2,32 +2,37 @@
 
 Un carnet de bébé féerique, fait pour deux parents et deux téléphones : biberons, dodos, couches, rituels, vaccins, premières fois, et des conseils qui changent avec l'âge.
 
-Tout est écrit en HTML, CSS et JavaScript, sans dépendance ni étape de construction. Les fées sont des personnages originaux dessinés en SVG.
+Tout est écrit en HTML, CSS et JavaScript, sans étape de construction. Deux petites bibliothèques sont copiées dans `js/tiers/` (signature et QR code, licence MIT). Les fées sont des personnages originaux dessinés en SVG.
+
+## La journée, tranche par tranche
+
+L'accueil met côte à côte la journée type de son âge et la vraie journée. Une tranche, c'est un repas, un temps d'éveil, une couche et un dodo. Les notes se rangent toutes seules : un repas donné après un dodo ouvre une nouvelle tranche, un complément dans l'heure qui suit reste dans la même. La journée type s'adapte depuis l'accueil, pour les deux téléphones.
 
 ## Où vont les données
 
-Ce dépôt public ne contient que l'app, **aucune donnée**. Le carnet vit sur chaque téléphone et dans un second dépôt GitHub, **privé**, nommé `petite-fee-carnet`.
+Ce dépôt public ne contient que l'app, **aucune donnée**. Le carnet entier vit sur chaque téléphone. Tant que personne n'est invité, rien n'en sort.
 
-- L'app y accède avec une clé GitHub (« fine-grained token ») qui n'ouvre que ce dépôt, avec le seul droit « Contents : Read and write ».
-- La clé reste sur les téléphones. Elle passe de l'un à l'autre par le lien d'invitation : à n'envoyer qu'à l'autre parent.
-- L'app refuse de se connecter si le dépôt du carnet est public.
+- Inviter crée une clé au hasard. Elle ne circule que dans le lien (ou le QR code) d'invitation : **qui a ce lien peut lire et modifier le carnet**, à n'envoyer qu'à l'autre parent.
+- Les notes sont chiffrées sur le téléphone (AES-256-GCM), puis déposées sur quatre relais publics et gratuits du réseau [Nostr](https://nostr.com). Les relais voient des paquets illisibles, leur taille, leur heure et l'adresse IP.
+- Ces relais ne garantissent rien. Un seul suffit pour que la synchro marche, et si l'un oublie, les téléphones lui renvoient ce qui manque.
+- « Arrêter le partage » coupe un téléphone, mais ne reprend pas un lien déjà envoyé.
+- Une sauvegarde se télécharge depuis Réglages.
 - Les sites publiés sous la même adresse `github.io` partagent le stockage du navigateur : n'y publiez que du code de confiance.
-- Pour tout couper : supprimer la clé dans les réglages GitHub.
 
 ## Mise en route
 
 L'app est en ligne : https://lokmanel.github.io/Nour/
 
 1. L'ouvrir sur le téléphone et l'installer : « Partager », puis « Sur l'écran d'accueil » (iPhone), ou « Installer l'app » (Android). Sur iPhone, l'installer avant de commencer : l'icône a sa propre mémoire.
-2. Ouvrir l'icône et répondre aux trois questions.
-3. Réglages, « Relier les deux téléphones » : l'app guide pas à pas (dépôt privé, clé, lien d'invitation).
-4. Envoyer le lien d'invitation à l'autre parent, qui installe l'app à son tour.
+2. Ouvrir l'icône et répondre aux questions.
+3. Sur l'accueil, « Inviter l'autre parent » : un QR code à scanner, ou un lien à envoyer. Aucun compte.
 
 ## Modifier
 
 | Pour changer | Ouvrir |
 |---|---|
 | un conseil, un repère, un vaccin, une étape | `js/contenu.js` |
+| la façon de découper la journée | `js/tranches.js` |
 | une fée, une coiffure, des ailes | `js/fees.js` |
 | les couleurs, la mise en page | `css/app.css` |
 | les animations | `css/fees.css`, `js/magie.js` |
@@ -45,10 +50,14 @@ TZ=Europe/Paris node tests/ages.mjs
 ```
 
 ```bash
+TZ=Europe/Paris node tests/tranches.mjs
+```
+
+```bash
 node tests/deux-telephones.mjs
 ```
 
-Le dernier demande [Playwright](https://playwright.dev) : il simule deux téléphones et un GitHub en mémoire.
+Le dernier demande [Playwright](https://playwright.dev) : il simule deux téléphones et des relais en mémoire.
 
 ## Santé
 

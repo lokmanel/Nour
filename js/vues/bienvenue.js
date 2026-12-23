@@ -11,10 +11,16 @@ const installee = matchMedia('(display-mode: standalone)').matches || navigator.
 let invite = null;
 let quandInstallable = () => {};
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invite = e; quandInstallable(); });
+addEventListener('appinstalled', () => { invite = null; quandInstallable(); });
+export const peutInstaller = () => !!invite;
+export async function installerIci() { const e = invite; invite = null; await e?.prompt(); quandInstallable(); }
 const GESTE = 'Touchez <b>Partager</b> (parfois rangé derrière <b>•••</b>), puis <b>Sur l’écran d’accueil</b>. Ouvrez ensuite l’icône Petite Fée.';
 const LOGO = '<img class="bv__logo" src="icones/icone-192.png" width="84" height="84" alt="">';
 
+export const surInstallable = (fn) => { quandInstallable = fn; };
+
 export function bienvenue(zone, fini) {
+  const suite = quandInstallable;
   let code = sync.lireCode(location.hash);
   let moi = store.moi();
   zone.hidden = false;
@@ -27,7 +33,7 @@ export function bienvenue(zone, fini) {
     const b = c.querySelector('[data-installer]'), go = c.querySelector('[data-go]');
     const montrer = () => { b.hidden = !invite; go.classList.toggle('bouton--plein', !invite); go.classList.toggle('bouton--doux', !!invite); };
     quandInstallable = montrer; montrer();
-    b.onclick = async () => { const e = invite; invite = null; await e.prompt(); montrer(); };
+    b.onclick = installerIci;
     c.querySelector('[data-go]').onclick = () => qui(elle);
     c.querySelector('[data-code]').onclick = coller;
   });
@@ -35,7 +41,7 @@ export function bienvenue(zone, fini) {
     const champ = c.querySelector('textarea');
     champ.addEventListener('focus', async () => { if (!champ.value) try { const t = await navigator.clipboard.readText(); if (sync.lireCode(t)) champ.value = t; } catch { /* pas d'accès */ } }, { once: true });
     c.querySelector('[data-retour]').onclick = accueil;
-    c.querySelector('[data-go]').onclick = () => { code = sync.lireCode(champ.value); if (code) return qui(rejoindre); const e = c.querySelector('.erreur'); e.textContent = 'Ce lien est incomplet. Demandez à l’autre de vous le renvoyer depuis Réglages.'; e.hidden = false; };
+    c.querySelector('[data-go]').onclick = () => { code = sync.lireCode(champ.value); if (code) return qui(rejoindre); const e = c.querySelector('.erreur'); e.textContent = 'Ce lien est incomplet. Demandez à l’autre de vous le renvoyer.'; e.hidden = false; };
   });
   const qui = (suite) => vers(`<h1>Vous êtes ?</h1><p>Pour savoir qui a noté quoi.</p><div class="deux"><button class="gros-choix" data-n="Maman"><span>Maman</span></button><button class="gros-choix" data-n="Papa"><span>Papa</span></button></div><label class="champ"><span class="champ__nom">Ou un autre nom</span><input class="saisie" maxlength="20" value="${h(moi && !['Maman', 'Papa'].includes(moi) ? moi : '')}" enterkeyhint="next"></label><button class="bouton bouton--plein bouton--large" data-go>Continuer</button>`, (c) => {
     const ok = (n) => { if (!n) return c.querySelector('input').focus(); moi = n; store.devenir(n); suite(); };
@@ -60,8 +66,8 @@ export function bienvenue(zone, fini) {
   const installer = () => { document.querySelector('link[rel=manifest]')?.remove(); vers(`${LOGO}<h1>Une app, une vraie</h1><p>${GESTE}</p><button class="bouton bouton--doux bouton--large" data-copier>Copier le lien, au cas où</button><button class="lien" data-go>Rester dans Safari</button>`, (c) => { c.querySelector('[data-copier]').onclick = async (e) => { try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'Lien copié'; } catch { /* */ } }; c.querySelector('[data-go]').onclick = () => qui(rejoindre); }); };
   const installerDAbord = () => vers(`${LOGO}<h1>Installez l’app</h1><p>${GESTE}</p><p class="petit">À faire avant de commencer : l’icône garde son propre carnet, séparé de cette page.</p><button class="lien" data-go>Continuer sans installer</button>`, (c) => { c.querySelector('[data-go]').onclick = accueil; });
 
-  const terminer = () => { zone.classList.add('part'); setTimeout(() => { zone.hidden = true; zone.innerHTML = ''; zone.classList.remove('part'); }, 300); fini(); };
-  if (code && store.reglage('profil') && sync.estConnecte()) { history.replaceState(null, '', location.pathname); terminer(); }
+  const terminer = () => { zone.classList.add('part'); setTimeout(() => { zone.hidden = true; zone.innerHTML = ''; zone.classList.remove('part'); }, 300); quandInstallable = suite; fini(); };
+  if (code && store.reglage('profil') && store.moi() && sync.codeActuel() === code) { history.replaceState(null, '', location.pathname); terminer(); }
   else if (code && iOS && !installee) installer();
   else if (code) qui(rejoindre);
   else if (iOS && !installee && !store.reglage('profil')) installerDAbord();

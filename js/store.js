@@ -20,7 +20,7 @@ const versions = new Map();
 export const version = (fichier) => versions.get(fichier) || 0;
 
 export const moi = () => { try { return localStorage.getItem('pf-moi') || ''; } catch { return ''; } };
-export const devenir = (nom) => localStorage.setItem('pf-moi', nom);
+export const devenir = (nom) => { try { localStorage.setItem('pf-moi', nom); } catch { /* */ } };
 
 /* --- Mémoire du téléphone (IndexedDB, avec repli en mémoire vive) --------- */
 const ouvrir = () => new Promise((ok) => {
@@ -61,6 +61,7 @@ export const lireFiche = (id) => { const f = fiches.get(id); return f && !f.x ? 
 export const toutes = (filtre) => { const r = []; for (const f of fiches.values()) if (!f.x && filtre(f)) r.push(f); return r; };
 export const evenements = (type) => toutes((f) => f.id.startsWith('e-') && Number.isFinite(f.t) && (type ? f.k === type : f.k)).sort((a, b) => a.t - b.t);
 export const duFichier = (fichier) => [...fiches.values()].filter((f) => fichierDe(f.id) === fichier).sort((a, b) => (a.id < b.id ? -1 : 1));
+export const toutLeCarnet = () => [...fiches.values()];
 export const tousFichiers = () => new Set([...fiches.keys()].map(fichierDe));
 export const reglage = (id, defaut) => { const f = lireFiche(id); return f ? f.v : defaut; };
 
