@@ -2,17 +2,22 @@
 import * as store from '../store.js';
 import { icone } from '../icones.js';
 import { h, ageActuel, jourActuel } from '../commun.js';
-import { RITUELS } from '../contenu.js';
+import { RITUELS, SOINS } from '../contenu.js';
 import { feuille, fermer, dire } from '../feuilles.js';
 
 export const rituelDuMoment = () => { const x = new Date().getHours(); return x >= 6 && x < 14 ? 'matin' : x >= 14 && x < 23 ? 'soir' : 'nuit'; };
 const court = (t) => { let x = 5381; for (const c of t) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x.toString(36); };
 
+const deSonAge = (l) => { const m = ageActuel().mois; return l.filter(([, a = 0, b = 999]) => m >= a && m < b).map(([t]) => t); };
+const simple = (t) => t.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Un rituel adapté avant l'arrivée des soins (sans la marque `soins`) les reçoit après le biberon. Ensuite, votre liste fait foi. */
 export function etapesDe(quoi) {
-  const perso = store.reglage(`rituel-${quoi}`, null);
-  if (perso) return perso;
-  const m = ageActuel().mois;
-  return RITUELS[quoi].etapes.filter(([, a = 0, b = 999]) => m >= a && m < b).map(([t]) => t);
+  const f = store.lireFiche(`rituel-${quoi}`);
+  if (!f?.v) return deSonAge(RITUELS[quoi].etapes);
+  if (f.soins || !SOINS[quoi]) return f.v;
+  const manque = deSonAge(SOINS[quoi]).filter((t) => !f.v.some((x) => simple(x).includes(simple(t))));
+  const i = f.v.findLastIndex((x) => /biberon/i.test(x)) + 1 || f.v.length;
+  return [...f.v.slice(0, i), ...manque, ...f.v.slice(i)];
 }
 const idCoche = (quoi, t) => `c-${jourActuel().replace(/-/g, '')}-${quoi}-${court(t)}`;
 const estVitD = (t) => /^vitamine d$/i.test(t.trim());
@@ -53,7 +58,7 @@ export function editerRituel(quoi) {
     contenu: `<label class="champ"><span class="sr">Étapes</span><textarea class="saisie" rows="9" name="l">${h(etapesDe(quoi).join('\n'))}</textarea></label>
       <button class="lien" data-defaut>Revenir aux conseils de son âge</button><div class="feuille__pied"><button class="bouton bouton--plein" data-ok>Garder</button></div>`,
     pret(f) {
-      f.querySelector('[data-ok]').addEventListener('click', () => { const l = [...new Set(f.querySelector('[name=l]').value.split('\n').map((x) => x.trim()).filter(Boolean))].slice(0, 20); if (!l.length) return dire('Gardez au moins une étape'); store.regler(`rituel-${quoi}`, l); fermer(); dire('Rituel adapté pour vous deux'); });
+      f.querySelector('[data-ok]').addEventListener('click', () => { const l = [...new Set(f.querySelector('[name=l]').value.split('\n').map((x) => x.trim()).filter(Boolean))].slice(0, 20); if (!l.length) return dire('Gardez au moins une étape'); store.poser(`rituel-${quoi}`, { v: l, soins: 1 }); fermer(); dire('Rituel adapté pour vous deux'); });
       f.querySelector('[data-defaut]').addEventListener('click', () => { store.supprimer(`rituel-${quoi}`); fermer(); dire('Le rituel suit de nouveau son âge'); });
     },
   });
