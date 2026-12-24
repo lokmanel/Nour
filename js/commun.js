@@ -57,6 +57,10 @@ export function suivi(maintenant = Date.now()) {
   const d = dodos[dodos.length - 1];
   if (d && !d.fin && maintenant - d.t < 16 * HEURE) r.dort = d;
   else {
+    if (d?.fin && maintenant - d.t < 16 * HEURE) { // réveil noté par erreur : son dernier dodo peut reprendre
+      r.fini = d;
+      r.encore = !store.toutes((e) => (e.k === 'bib' || e.k === 'repas') && e.t > d.fin - MIN).length; // tant qu'elle n'a rien mangé depuis
+    }
     const reveil = Math.max(0, ...dodos.filter((x) => x.fin && x.fin <= maintenant + MIN).map((x) => x.fin));
     if (reveil && maintenant - reveil < 12 * HEURE) r.eveil = reveil;
   }

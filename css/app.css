@@ -160,7 +160,7 @@ button.maille:active .maille__o { transform: scale(.93); }
 .maille b { font: 600 14px/1.25 Fredoka, sans-serif; color: var(--muet); }
 .maille__v { font: 600 17px/1.2 Fredoka, sans-serif; overflow-wrap: anywhere; } .maille small { font-size: 13px; color: var(--muet); }
 .maille--rose { --fg: var(--t-rose); } .maille--soleil { --fg: var(--t-soleil); } .maille--lagon { --fg: var(--t-lagon); } .maille--violet { --fg: var(--t-violet); }
-.mnt__pied { padding: 10px 16px 16px; display: grid; gap: 11px; } .mnt__pied .mnt__info { text-align: center; font-size: 14px; } .mnt__pied .mnt__info b { color: var(--encre); }
+.mnt__pied { padding: 10px 16px 16px; display: grid; gap: 11px; } .mnt__pied .mnt__info { text-align: center; font-size: 14px; } .mnt__pied .mnt__info b { color: var(--encre); } .mnt__pied .bouton small { display: block; font: 500 14px/1.3 Nunito, sans-serif; }
 
 /* --- Sa journée ------------------------------------------------------------------ */
 .bloc--jour > .lien { justify-self: center; }

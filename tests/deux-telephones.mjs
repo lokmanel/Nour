@@ -66,7 +66,13 @@ const echanges = async ({ a, b, rl, ok, biberon, memes, attend }) => {
 };
 
 const quotidien = async ({ a, b, rl, lien, telephone, ok, parti, tranche, verser, biberon2, bibs, memes, attend, texte }) => {
-  await a.click('.mnt__pied [data-a="dort"]'); await attend(b, 'elle dort depuis'); await b.click('.mnt__pied [data-a="reveil"]'); await attend(a, 'réveillée depuis'); ok('dodo lancé par l’un, arrêté par l’autre, la tranche suivante s’ouvre');
+  await a.click('.mnt__pied [data-a="dort"]'); await attend(b, 'elle dort depuis'); const dodos = (p) => p.evaluate(async () => { const s = await import('/js/store.js'); return s.evenements('dodo').map((e) => [e.id, e.t, !!e.fin]); }), attendre = (p) => p.waitForTimeout(950); // le temps qu'un bouton qui vient de changer réponde
+  const [[id, debut]] = await dodos(b);
+  await attendre(b); await b.click('.chaine li:last-child .maille'); await b.waitForSelector('.est-ouvert >> text=Elle dort'); await b.click('.feuille__tete [data-ferme]'); await parti(b); assert.deepEqual(await dodos(b), [[id, debut, false]]); ok('toucher la lune n’arrête pas le dodo');
+  await b.click('.mnt__pied [data-a="reveil"]'); await attend(a, 'réveillée depuis'); ok('dodo lancé par l’un, arrêté par l’autre, la tranche suivante s’ouvre');
+  await attendre(a); await a.click('.mnt__pied [data-a="encore"]'); await attend(b, 'elle dort depuis'); assert.deepEqual(await dodos(b), [[id, debut, false]]); ok('réveil par erreur : « Elle dort encore » reprend le même chrono sur les deux téléphones');
+  await attendre(b); await b.click('.mnt__pied [data-a="reveil"]'); await attend(a, 'réveillée depuis'); await a.locator('.cs--violet').first().click(); await a.click('.feuille [data-encore]'); await parti(a); await attend(b, 'elle dort depuis'); assert.deepEqual(await dodos(b), [[id, debut, false]]); ok('la reprise marche aussi en touchant le dodo dans sa tranche');
+  await attendre(b); await b.click('.mnt__pied [data-a="reveil"]'); await attend(a, 'réveillée depuis');
 
   await b.click('.barre [data-a="aller:rituels"]'); await b.locator('.etape').first().click(); await a.click('.barre [data-a="aller:rituels"]'); await a.waitForSelector('.etape[aria-checked=true] >> text=Maman'); assert.deepEqual(await a.locator('.choix button').allInnerTexts(), ['Le matin', 'Le soir']); ok('rituel coché à deux, matin et soir seulement');
   const etapes = (p) => p.locator('.etape > span:nth-child(2)').allInnerTexts(), soins = (l) => l.filter((x) => /Vitamine D|BioGaia|Bébé Gaz|antifongique/i.test(x));

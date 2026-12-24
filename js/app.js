@@ -8,7 +8,7 @@ import { fee, portrait } from './fees.js';
 import { h, sonNom, ageActuel, etape, look, profil, suivi, jourActuel, TYPES } from './commun.js';
 import { ETAPES } from './contenu.js';
 import { preparer, paillettes, paillettesSur, envol, transformation, reduit } from './magie.js';
-import { noter, urgence, endormir, reveiller, dire, surNote, feuilleOuverte } from './feuilles.js';
+import { noter, urgence, endormir, reveiller, reprendre, dire, surNote, feuilleOuverte } from './feuilles.js';
 import { accueil, resumeMedecin } from './vues/accueil.js';
 import { rythme } from './vues/rythme.js';
 import { adapter, nouvelle } from './vues/journee.js';
@@ -68,6 +68,11 @@ function ciel() {
 }
 function etatDuLien() { const b = $('#lien'), m = sync.statut.mode; b.dataset.mode = m; b.setAttribute('aria-label', `Synchro : ${etatSync()}`); }
 
+/* « Elle s'endort » et « Elle est réveillée » sont à la même place : quand l'un remplace l'autre (double toucher,
+   ou l'autre parent qui vient de noter), le doigt déjà parti ne doit pas faire l'inverse de ce qu'il voulait. */
+let dernierPied, bascule = -Infinity;
+const tropTot = (b) => b.closest('.mnt__pied') && performance.now() - bascule < 900;
+
 function rendre(entree) {
   if (!store.reglage('profil')) return;
   document.body.toggleAttribute('data-passe', ui.vue === 'accueil' && !!ui.jour);
@@ -78,6 +83,9 @@ function rendre(entree) {
   const actif = document.activeElement?.closest?.('#vue [data-a]')?.dataset.a;
   const defile = $('[data-defile]', z)?.scrollLeft;
   z.innerHTML = html;
+  const pied = $('.mnt__pied [data-a]')?.dataset.a;
+  if (dernierPied && pied && pied !== dernierPied) bascule = performance.now();
+  dernierPied = pied;
   if (entree) { z.classList.remove('entre'); void z.offsetWidth; z.classList.add('entre'); }
   if (actif) $(`#vue [data-a="${CSS.escape(actif)}"]`)?.focus({ preventScroll: true });
   const d = $('[data-defile]', z);
@@ -101,7 +109,7 @@ function dansTranche(id, fn) { const j = journeeEnTranches(ui.jour || jourActuel
 let cible = null; // le bouton touché
 const gestes = {
   aller, noter: (k) => noter(k), menu: () => baguette(journeeEnTranches(jourActuel()), () => gestes.nouvelle()), urgence, inviter: () => inviter(), installer: () => installerIci(), adapter: () => adapter(), reglages: () => reglages(() => { rendre(); }),
-  dort: () => endormir(), reveil: () => { const d = suivi().dort; if (d) reveiller(d); },
+  dort: () => endormir(), reveil: () => { const d = suivi().dort; if (d) reveiller(d); }, encore: () => { const d = suivi().fini; if (d) reprendre(d); },
   corriger: (id) => { const e = store.lireFiche(id); if (e) noter(e.k, e); },
   vu: () => { paillettesSur(cible, 10); ui.neuf = []; vuMaintenant(); rendre(); },
   nouvelle: () => nouvelle(ui.jour ? debutJournee(ui.jour, profil().debut) + 6 * 3600000 : 0, montrer),
@@ -125,7 +133,7 @@ function montrer(m) {
   gestes.tranche(`m${m.id}`);
 }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('#app [data-a]'); if (!b || b.disabled) return;
+  const b = e.target.closest('#app [data-a]'); if (!b || b.disabled || tropTot(b)) return;
   const [nom, ...args] = b.dataset.a.split(':');
   cible = b;
   gestes[nom]?.(...args);

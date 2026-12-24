@@ -12,6 +12,8 @@ La baguette de chaque tranche ouvre « Que s'est-il passé ? » : tout ce qu'on 
 
 « Nouvelle tranche » ajoute un moment à soi, avec le nom qu'on veut et ce qui s'y est passé. Toute tranche commencée se renomme, et la liste des moments se modifie depuis l'accueil. Tout est partagé entre les deux téléphones. Les courbes sont dans Rythme, les repères de son âge et la santé dans Éveil.
 
+Un réveil noté par erreur se rattrape sans limite de temps : « Elle dort encore », sur l'accueil ou en touchant le dodo, efface le réveil et le chrono continue depuis le vrai début.
+
 ## Où vont les données
 
 Ce dépôt public ne contient que l'app, **aucune donnée**. Le carnet entier vit sur chaque téléphone. Tant que personne n'est invité, rien n'en sort.

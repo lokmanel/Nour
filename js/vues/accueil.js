@@ -33,12 +33,13 @@ function maintenant(j, c, su) {
     if (!r) sous = d ? 'Notez son premier repas, sa journée se remplit toute seule.' : 'Notez son prochain biberon : sa journée se remplit toute seule.';
     bouton = `<button class="bouton bouton--plein bouton--large" data-a="noter:${repas}">${icone(repas)} Noter le ${motRepas}</button>`;
   }
+  if (su.encore) bouton += `<button class="bouton bouton--contour bouton--large" data-a="encore">${icone('dodo')}<span>Elle dort encore<small>Reprendre le chrono de ${hm(su.fini.t)}</small></span></button>`;
   const nourrie = !!r?.repas.length, dodos = r?.dodos || [];
   const mailles = [
     maille({ k: nourrie && !r.ml ? 'repas' : repas, nom: motRepas === 'repas' ? 'Repas' : 'Biberon', fait: nourrie, val: nourrie ? nomRepas(r) : 'à noter', sous: nourrie ? hm(r.repas[0].t) : '', geste: nourrie && r.repas.length === 1 ? `corriger:${h(r.repas[0].id)}` : `noter:${repas}` }),
     maille({ k: 'vitd', nom: 'Éveil', fait: !!dodos.length, vif: !su.dort && !!r?.eveilEnCours, val: r?.eveilEnCours ? court(Math.max(0, t - r.depuis) / MIN) : r?.eveil !== undefined ? court(r.eveil / MIN) : '…' }),
     maille({ k: 'couche', nom: 'Couche', fait: !!r?.couches.length, val: r?.couches.length ? nomCouche(r.couches) : 'à noter', sous: r?.couches.length ? hm(r.couches[r.couches.length - 1].t) : '', geste: 'noter:couche' }),
-    maille({ k: 'dodo', nom: 'Dodo', fait: dodos.length && !r.dort, vif: !!su.dort, val: su.dort ? court((r?.dodo ?? t - su.dort.t) / MIN) : dodos.length ? court(r.dodo / MIN) : 'à noter', sous: dodos.length ? hm(dodos[0].de) : '', geste: su.dort ? 'reveil' : 'noter:dodo' }),
+    maille({ k: 'dodo', nom: 'Dodo', fait: dodos.length && !r.dort, vif: !!su.dort, val: su.dort ? court((r?.dodo ?? t - su.dort.t) / MIN) : dodos.length ? court(r.dodo / MIN) : 'à noter', sous: dodos.length ? hm(dodos[0].de) : '', geste: 'noter:dodo' }), // pendant un dodo, ouvre « Elle dort » : un simple toucher n'arrête rien
   ];
   return `<section class="carte carte--mnt" aria-label="En ce moment">
     <div class="mnt__bloc"><p class="mnt__quoi">${c ? `${h(c.nom)}, ${quoi}` : quoi[0].toUpperCase() + quoi.slice(1)}</p><p class="mnt__grand">${grand}</p>${sous ? `<p class="mnt__sous">${sous}</p>` : ''}</div>
