@@ -40,19 +40,6 @@ export function suivi(maintenant = Date.now()) {
   const bibs = store.evenements('bib').filter((e) => e.t <= maintenant + 5 * MIN);
   const dernier = bibs[bibs.length - 1];
   const r = { dernier };
-  if (dernier) {
-    const ecarts = [];
-    for (let i = bibs.length - 1; i > 0 && ecarts.length < 10 && maintenant - bibs[i].t < 5 * 24 * HEURE; i--) {
-      const d = (bibs[i].t - bibs[i - 1].t) / MIN;
-      if (d >= 90 && d <= 480) ecarts.push(d);
-    }
-    const [mini, maxi] = etape().lait.entre;
-    if (ecarts.length >= 4) {
-      ecarts.sort((a, b) => a - b);
-      const med = Math.max(mini - 60, Math.min(maxi + 60, ecarts[ecarts.length >> 1]));
-      r.prochain = { de: dernier.t + (med - 20) * MIN, a: dernier.t + (med + 20) * MIN, source: 'vous' };
-    } else r.prochain = { de: dernier.t + mini * MIN, a: dernier.t + maxi * MIN, source: 'age' };
-  }
   const dodos = store.evenements('dodo');
   const d = dodos[dodos.length - 1];
   if (d && !d.fin && maintenant - d.t < 16 * HEURE) r.dort = d;

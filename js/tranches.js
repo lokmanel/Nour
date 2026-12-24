@@ -2,16 +2,16 @@
    La journée en tranches : un repas, un temps d'éveil, une couche, un dodo.
    Ce fichier fait trois choses :
    1. prevues(jour)  : les moments de sa journée (Réveil, Fin de matinée…). Leurs heures et leurs
-      durées ne s'affichent jamais : elles servent à nommer les tranches et à proposer une heure ;
+      durées ne s'affichent jamais : elles évitent seulement un nom absurde (Coucher à midi) et proposent une heure ;
    2. reelles(...)   : ce que vous avez noté, découpé en tranches ;
-   3. journeeEnTranches(jour) : chaque tranche avec le nom de son moment.
+   3. journeeEnTranches(jour) : chaque tranche avec le nom de son moment, dans l'ordre de la journée.
 
    Une note se range à son heure, sauf si vous l'avez mise dans une tranche précise. Elle garde alors `dans` :
    - « 2026-11-03:Nuit » : le moment d'une journée, même si rien n'y était encore noté ;
    - « =identifiant »    : la tranche où se trouve cette autre note.
    ========================================================================== */
 import * as store from './store.js';
-import { profil, suivi, jourActuel } from './commun.js';
+import { profil, jourActuel } from './commun.js';
 import { age, deCle, decaleCle, journee, debutJournee, finJournee, MIN, HEURE } from './age.js';
 import { etapeDe } from './contenu.js';
 
@@ -149,20 +149,32 @@ export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
 }
 
 /* --- 3. Donner un nom à chaque tranche ------------------------------------------------------------ */
-/** Associe chaque tranche réelle au moment le plus proche, sans jamais croiser. */
-export function associer(reel, plan) {
-  const SEUL = 100, n = reel.length, m = plan.length;
-  const ecart = (i, j) => Math.abs(reel[i].ref - plan[j].milieu) / MIN;
-  const c = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
-    if (!i || !j) { c[i][j] = (i + j) * SEUL; continue; }
-    c[i][j] = Math.min(c[i - 1][j] + SEUL, c[i][j - 1] + SEUL, c[i - 1][j - 1] + ecart(i - 1, j - 1));
-  }
-  const paires = new Map();
-  for (let i = n, j = m; i && j;) {
-    if (c[i][j] === c[i - 1][j - 1] + ecart(i - 1, j - 1)) paires.set(plan[--j], reel[--i]);
-    else if (c[i][j] === c[i - 1][j] + SEUL) i--;
-    else j--;
+/** Pour chaque moment : quand il peut commencer, quand il est fini, et jusqu'à quand il attend si c'est son tour.
+    Il attend plus longtemps (`suite`) quand elle sort d'un dodo noté, car rien ne manque, et pour la première tranche du jour : une grasse matinée reste un Réveil. */
+export function bornes(plan) {
+  const minuit = plan.length ? new Date(plan[0].milieu).setHours(24, 0, 0, 0) : 0;
+  return plan.map((p, j) => {
+    const avant = plan[j - 1], apres = plan[j + 1], a = (x) => (apres ? p.milieu + x * (apres.milieu - p.milieu) : Infinity);
+    const nuit = avant && avant.milieu < minuit && p.milieu >= minuit; // après le coucher, un réveil dès 21 h, c'est déjà la nuit
+    return { des: !avant ? -Infinity : Math.min(avant.milieu + 0.1 * (p.milieu - avant.milieu), nuit ? minuit - 3 * HEURE : Infinity), fini: a(0.5), jusqua: a(0.65), suite: a(0.85) };
+  });
+}
+/** Les tranches prennent les moments dans l'ordre, sans en sauter : après Réveil vient Fin de matinée.
+    On ne passe un moment que si son heure est vraiment finie (rien noté de la matinée, puis un biberon à 16 h).
+    Tout part de l'heure où la tranche a commencé, jamais d'une heure devinée, et ce qui arrive ensuite ne change pas un nom déjà donné. */
+export function suivre(duJour, plan, reel = duJour) {
+  const b = bornes(plan), paires = new Map(), debut = (r) => r.repere ?? r.debut;
+  for (const r of duJour) { const p = r.moment && plan.find((x) => x.cle === r.moment); if (p && !paires.has(p)) paires.set(p, r); } // rangées par vous
+  const places = new Map([...paires].map(([p, r]) => [r, plan.indexOf(p)]));
+  let dernier = -1;
+  for (const r of duJour) {
+    const t = debut(r), la = places.get(r);
+    if (la !== undefined) { if (b[la].des <= t) dernier = Math.max(dernier, la); continue; }
+    if (r.plus || r.moment) continue; // créée par vous : elle a déjà son nom
+    const avant = reel[reel.indexOf(r) - 1], suite = dernier < 0 || avant?.dodos.at(-1)?.vers === r.debut;
+    let j = dernier + 1;
+    while (j < plan.length && (paires.has(plan[j]) || t >= b[j][j > dernier + 1 ? 'fini' : suite ? 'suite' : 'jusqua'])) j++;
+    if (j < plan.length && t >= b[j].des) { paires.set(plan[j], r); dernier = j; }
   }
   return paires;
 }
@@ -171,17 +183,10 @@ export function journeeEnTranches(k, maintenant = Date.now()) {
   const { debut } = profil(), a = debutJournee(k, debut), b = finJournee(k, debut);
   const auj = k === jourActuel(), plan = prevues(k), eveilMax = etapeDuJour(k).eveil[1];
   const reel = reelles(a - 18 * HEURE, b + 12 * HEURE, maintenant, eveilMax);
-  if (auj && reel.length) { // la tranche qui attend son biberon se range à l'heure où on l'attend
-    const x = reel[reel.length - 1], q = suivi(maintenant).prochain;
-    if (x.attente && q) x.ref = Math.min(b - 1, Math.max(maintenant, (q.de + q.a) / 2));
-  }
   const duJour = reel.filter((r) => (r.jour ? r.jour === k : r.ref >= a && r.ref < b)), derniere = duJour.at(-1);
   const vive = auj && derniere?.derniere && (derniere.attente || maintenant - derniere.ref < 14 * HEURE) ? derniere : null;
 
-  // D'abord les tranches que vous avez rangées vous-mêmes, puis les autres au plus proche.
-  const paires = new Map(), prises = new Set();
-  for (const r of duJour) { const p = r.moment && plan.find((x) => x.cle === r.moment); if (p && !paires.has(p)) { paires.set(p, r); prises.add(r); } }
-  for (const [p, r] of associer(duJour.filter((r) => !r.plus && !r.moment), plan.filter((x) => !paires.has(x)))) { paires.set(p, r); prises.add(r); }
+  const paires = suivre(duJour, plan, reel), prises = new Set(paires.values()), fins = bornes(plan);
   const lignes = plan.map((p) => [paires.get(p) || null, p]);
   // Celles qui restent, et celles que vous avez créées, se glissent à leur heure.
   for (const r of duJour.filter((x) => !prises.has(x))) {
@@ -192,8 +197,9 @@ export function journeeEnTranches(k, maintenant = Date.now()) {
   // Un petit mot, un médicament… mis d'avance dans un moment qui n'a pas commencé.
   const avance = store.evenements().filter((e) => !['bib', 'repas', 'dodo', 'couche', 'tranche'].includes(e.k) && dansDe(e).slice(0, 11) === `${k}:` && !reel.some((r) => r.autres.includes(e)));
   const dAvance = (cle) => avance.filter((e) => dansDe(e).slice(11) === cle);
-  const l = lignes.map(([r, p]) => {
-    const etat = r ? (r === vive ? 'cours' : 'passe') : !auj || p.a + 45 * MIN < maintenant || (vive && p.milieu < vive.ref) ? 'vide' : 'avenir';
+  const ici = lignes.findIndex(([r]) => r && r === vive);
+  const l = lignes.map(([r, p], i) => {
+    const etat = r ? (r === vive ? 'cours' : 'passe') : !auj || i < ici || maintenant >= fins[plan.indexOf(p)][vive ? 'suite' : 'jusqua'] ? 'vide' : 'avenir';
     const autres = [...(r?.autres || []), ...(p ? dAvance(p.cle) : [])].sort(parHeure);
     return ligne(r, p, etat, autres, p ? `p${plan.indexOf(p)}` : r.marque ? `m${r.marque.id}` : `r${r.debut}`);
   });

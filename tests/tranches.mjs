@@ -1,7 +1,7 @@
 /* Le découpage en tranches. Lancer : TZ=Europe/Paris node tests/tranches.mjs */
 import assert from 'node:assert/strict';
 import * as store from '../js/store.js';
-import { prevues, journeeEnTranches, planDe, placer, placeDans, bonJour, trancheDe } from '../js/tranches.js';
+import { prevues, journeeEnTranches, planDe, placer, bornes, placeDans, bonJour, trancheDe } from '../js/tranches.js';
 import { ETAPES } from '../js/contenu.js';
 import { bilan } from '../js/commun.js';
 import { MIN, HEURE } from '../js/age.js';
@@ -48,7 +48,7 @@ assert.ok(!v.auj && !v.cours);
 
 /* Un biberon de plus que prévu, et un prévu qui n'est pas venu */
 vider(); profil(); note('bib', T(7, 30), { ml: 120 }); note('bib', T(9, 30), { ml: 60 }); note('bib', T(11, 30), { ml: 120 }); note('bib', T(19), { ml: 120 }); v = vue(19, 30);
-assert.deepEqual(v.lignes.map((l) => [l.nom, l.etat]), [['Réveil', 'passe'], ['En plus', 'passe'], ['Fin de matinée', 'passe'], ['Après-midi', 'vide'], ['Début de soirée', 'cours'], ['Coucher', 'avenir'], ['Nuit', 'avenir']]);
+assert.deepEqual(v.lignes.map((l) => [l.nom, l.etat]), [['Réveil', 'passe'], ['Fin de matinée', 'passe'], ['En plus', 'passe'], ['Après-midi', 'vide'], ['Début de soirée', 'cours'], ['Coucher', 'avenir'], ['Nuit', 'avenir']]);
 assert.equal(v.lignes[0].reel.eveil, undefined); // dodo pas noté : on ne l'invente pas
 
 /* Une tranche créée par les parents, avec son nom */
@@ -111,4 +111,36 @@ store.supprimer(cr.id); v = vue(18, 5); assert.equal(v.lignes.flatMap((l) => l.n
 note('note', T(18), { mot: 'x', dans: `${J}:Ancien nom` }); v = vue(18, 5); assert.equal(quoi('Ancien nom'), 'note'); assert.equal(dans('Ancien nom'), `${J}:Ancien nom`);
 assert.equal(bonJour('2026-12-24:Nuit', T(3, 0, 24)), `${J}:Nuit`); assert.equal(bonJour(`${J}:Nuit`, T(7, 10, 24)), `${J}:Nuit`); assert.equal(bonJour('=x', T(3)), '=x');
 const c1 = note('note', T(9), { mot: 'a' }), c2 = note('note', T(9), { mot: 'b', dans: `=${c1.id}` }); store.poser(c1.id, { dans: `=${c2.id}` }, { remplace: false }); vue(18, 5); // deux notes qui se renvoient l'une à l'autre : rien ne se bloque
-console.log('Tranches : tout passe.');
+
+/* Les tranches se suivent, sans en sauter : réveil à 11 h 37 après Réveil, même quand ses biberons sont espacés de 4 h 30 d'habitude */
+const noms = () => v.lignes.filter((l) => l.reel).map((l) => l.nom).join(' > ');
+vider(); profil(); for (const j of [21, 22]) for (const h of [7.5, 12, 16.5, 21]) note('bib', T(h | 0, (h % 1) * 60, j), { ml: 110 });
+note('dodo', T(7, 2), { fin: T(9, 19) }); note('bib', T(9, 50), { ml: 110 }); v = vue(10); assert.equal(v.cours.nom, 'Réveil');
+note('dodo', T(10, 54), { fin: T(11, 37) }); v = vue(11, 46); assert.equal(v.cours.nom, 'Fin de matinée'); assert.ok(v.cours.reel.attente); assert.equal(noms(), 'Réveil > Fin de matinée');
+v = vue(13, 50); assert.equal(v.cours.nom, 'Fin de matinée'); // elle attend : le nom ne bouge pas
+note('bib', T(13, 50), { ml: 100 }); v = vue(14); assert.equal(v.cours.nom, 'Fin de matinée'); assert.equal(v.lignes[2].etat, 'avenir');
+
+/* Réveillée une demi-heure après le coucher : c'est déjà la nuit. Un troisième repas avant midi n'est pas l'après-midi. */
+vider(); profil(); note('bib', T(21, 54), { ml: 120 }); note('dodo', T(22, 34), { fin: T(23, 4) }); v = vue(23, 10); assert.equal(noms(), 'Coucher > Nuit');
+vider(); profil(); note('bib', T(7), { ml: 90 }); note('dodo', T(8), { fin: T(9) }); note('bib', T(9, 10), { ml: 90 }); note('dodo', T(10), { fin: T(11, 20) }); v = vue(11, 30); assert.equal(noms(), 'Réveil > Fin de matinée > En plus'); note('bib', T(11, 40), { ml: 90 }); note('dodo', T(12, 30), { fin: T(13, 30) }); v = vue(13, 40); assert.equal(v.cours.nom, 'Après-midi');
+
+/* Une matinée jamais notée se passe, un nom absurde aussi */
+vider(); profil(); note('bib', T(7, 30), { ml: 110 }); note('bib', T(16), { ml: 110 }); v = vue(16, 5); assert.equal(noms(), 'Réveil > Après-midi'); assert.equal(v.lignes[1].etat, 'vide');
+
+/* 600 journées au hasard, à tous les âges à biberon : dans l'ordre, aucun moment passé avant d'être fini, et un nom donné ne change plus */
+let graine = 7; const alea = (x, y) => { graine = (graine * 16807) % 2147483647; return x + (graine / 2147483647) * (y - x); };
+let plus = 0, total = 0; const sauts = new Set();
+for (let i = 0; i < 600; i++) {
+  vider(); store.regler('profil', { naissance: ['2026-12-05', '2026-11-03', '2026-10-02', '2026-09-01'][i % 4] });
+  let t = T(7) + alea(0, 150) * MIN; const dits = new Map(), rythme = alea(130, 260);
+  const verifier = (q) => { globalThis.Date = class extends VraiDate { constructor(...x) { super(...(x.length ? x : [q])); } static now() { return q; } }; v = journeeEnTranches(J);
+    let vu = -1; v.lignes.forEach((l, k) => { if (!l.reel) return; const id = l.reel.debut; if (dits.has(id)) assert.equal(l.nom, dits.get(id), `journée ${i} : un nom a changé tout seul`); else dits.set(id, l.nom); if (l.prevu) { const w = v.plan.indexOf(l.prevu); assert.ok(w > vu); if (w > vu + 1) { assert.ok(id >= bornes(v.plan)[vu + 1].suite, `journée ${i} : ${v.plan[vu + 1].nom} sauté trop tôt`); sauts.add(`${v.plan.length} ${i} ${w}`); } vu = w; } }); };
+  while (t < T(4, 0, 24)) {
+    const eveil = alea(45, 85) * MIN, fin = t + Math.max(80, alea(rythme - 30, rythme + 30)) * MIN; verifier(t + MIN);
+    note('bib', t + alea(1, 25) * MIN, { ml: 110 }); verifier(t + 26 * MIN); const dodo = note('dodo', t + eveil); verifier(t + eveil + 5 * MIN);
+    store.poser(dodo.id, { fin }, { remplace: false }); verifier(fin + MIN); t = fin;
+  }
+  total += dits.size; plus += [...dits.values()].filter((x) => x === 'En plus').length;
+}
+assert.ok(![...sauts].some((x) => x[0] === '6' && x.at(-1) < 3), 'entre 1 et 3 mois, la matinée ne saute jamais'); assert.ok(sauts.size < total * 0.03);
+console.log(`Tranches : tout passe (${total} tranches au hasard : aucun nom changé, ${sauts.size} moments passés car finis, ${plus} en plus).`);

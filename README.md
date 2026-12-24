@@ -8,7 +8,7 @@ Tout est écrit en HTML, CSS et JavaScript, sans étape de construction. Deux pe
 
 L'accueil montre ce qui s'est passé, et seulement ça : rien de prévu, aucun objectif. La journée est découpée en tranches nommées d'après ses moments (Réveil, Fin de matinée…). Une tranche, c'est un repas, un temps d'éveil, une couche et un dodo.
 
-La baguette de chaque tranche ouvre « Que s'est-il passé ? » : tout ce qu'on y note reste dans cette tranche, à n'importe quelle heure, même si elle n'a pas commencé. La grande baguette du bas range les notes toutes seules : un repas donné après un dodo ouvre une nouvelle tranche, un complément dans l'heure qui suit reste dans la même. En corrigeant une note, « Changer de tranche » la déplace.
+La baguette de chaque tranche ouvre « Que s'est-il passé ? » : tout ce qu'on y note reste dans cette tranche, à n'importe quelle heure, même si elle n'a pas commencé. La grande baguette du bas range les notes toutes seules : un repas donné après un dodo ouvre une nouvelle tranche, un complément dans l'heure qui suit reste dans la même. Les tranches prennent les moments dans l'ordre, sans en sauter (un moment ne passe que si son heure est finie), et un nom donné ne change pas tout seul. En corrigeant une note, « Changer de tranche » la déplace.
 
 « Nouvelle tranche » ajoute un moment à soi, avec le nom qu'on veut et ce qui s'y est passé. Toute tranche commencée se renomme, et la liste des moments se modifie depuis l'accueil. Tout est partagé entre les deux téléphones. Les courbes sont dans Rythme, les repères de son âge et la santé dans Éveil.
 

@@ -139,6 +139,9 @@ document.addEventListener('click', (e) => {
   gestes[nom]?.(...args);
 });
 document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[data-a]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
+/* Une fois le ciel passé, l'heure et la batterie du téléphone gardent un fond uni derrière elles */
+const sousLeCiel = () => document.body.toggleAttribute('data-bas', $('.scene').getBoundingClientRect().bottom < 60);
+addEventListener('scroll', sousLeCiel, { passive: true });
 /* Poussière de fée sous le doigt */
 document.addEventListener('pointerdown', (e) => { if (racine.dataset.theme !== 'nuit' && e.target.closest('button, a')) paillettes(e.clientX, e.clientY, 5, { vitesse: 80, r: 2.6, duree: 0.5 }); }, { passive: true });
 
