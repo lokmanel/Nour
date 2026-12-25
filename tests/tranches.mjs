@@ -124,6 +124,24 @@ note('bib', T(13, 50), { ml: 100 }); v = vue(14); assert.equal(v.cours.nom, 'Fin
 vider(); profil(); note('bib', T(21, 54), { ml: 120 }); note('dodo', T(22, 34), { fin: T(23, 4) }); v = vue(23, 10); assert.equal(noms(), 'Coucher > Nuit');
 vider(); profil(); note('bib', T(7), { ml: 90 }); note('dodo', T(8), { fin: T(9) }); note('bib', T(9, 10), { ml: 90 }); note('dodo', T(10), { fin: T(11, 20) }); v = vue(11, 30); assert.equal(noms(), 'Réveil > Fin de matinée > En plus'); note('bib', T(11, 40), { ml: 90 }); note('dodo', T(12, 30), { fin: T(13, 30) }); v = vue(13, 40); assert.equal(v.cours.nom, 'Après-midi');
 
+/* Biberon noté juste avant « Elle est réveillée » : son éveil reste dans Réveil, Fin de matinée attend son tour */
+for (const [bib, fin] of [[T(8, 50), T(8, 50) + 40000], [T(8, 50), T(9, 30)], [T(8, 50), T(8, 49)]]) {
+  vider(); profil(); note('bib', T(22, 0, 22), { ml: 120 }); note('dodo', T(23, 0, 22), { fin }); note('bib', bib, { ml: 90 }); note('couche', T(8, 50) + 20000, { pipi: 1 }); note('vitd', T(8, 50) + 30000); v = vue(10, 5);
+  assert.equal(noms(), 'Réveil'); assert.equal(v.cours.reel.eveil, T(10, 5) - fin); assert.ok(v.cours.reel.eveilEnCours); assert.equal(v.cours.reel.dodos.length, 0); assert.equal(v.cours.reel.couches.length, 1); assert.equal(L('Fin de matinée').etat, 'avenir');
+  assert.equal(journeeEnTranches('2026-12-22').lignes.reduce((x, l) => x + (l.reel?.dodo || 0), 0), fin - T(23, 0, 22)); // la nuit garde tout son dodo
+  note('bib', T(9, 35), { ml: 30 }); v = vue(10, 6); assert.equal(v.cours.reel.ml, 120); // un complément
+  note('dodo', T(10, 10), { fin: T(11) }); v = vue(11, 5); assert.equal(noms(), 'Réveil > Fin de matinée'); assert.equal(L('Réveil').reel.eveil, T(10, 10) - fin); assert.equal(L('Réveil').reel.dodo, 50 * MIN);
+}
+/* Un éveil déplacé à la main dans la tranche d'avant, puis la suite de la journée */
+vider(); profil(); note('bib', T(7, 30), { ml: 90 }); const dm = note('dodo', T(8, 30), { fin: T(9) }); v = vue(10); assert.equal(noms(), 'Réveil > Fin de matinée'); assert.equal(v.cours.reel.eveil, 60 * MIN);
+store.poser(dm.id, { meme: 1 }, { remplace: false }); v = vue(10); assert.equal(noms(), 'Réveil'); assert.equal(v.cours.nom, 'Réveil'); assert.equal(v.cours.reel.eveil, 120 * MIN); assert.equal(v.cours.reel.depuis, T(9)); assert.ok(v.cours.reel.eveilEnCours); assert.equal(L('Fin de matinée').etat, 'avenir');
+const dm2 = note('dodo', T(10, 10)); v = vue(10, 30); assert.ok(v.cours.reel.dort); assert.equal(v.cours.reel.eveil, 130 * MIN); assert.equal(v.cours.reel.dodo, 50 * MIN); store.poser(dm2.id, { fin: T(11) }, { remplace: false }); v = vue(11, 10); assert.equal(noms(), 'Réveil > Fin de matinée');
+store.supprimer(dm2.id); note('bib', T(10, 40), { ml: 100 }); v = vue(11); assert.equal(noms(), 'Réveil > Fin de matinée'); assert.equal(L('Réveil').reel.eveil, 160 * MIN); assert.equal(L('Fin de matinée').reel.ml, 100);
+
+/* L'heure du réveil donnée à la main, sans dodo noté avant */
+vider(); profil(); const lv = note('bib', T(8, 50), { ml: 90, leve: T(8, 20) }); v = vue(10); assert.equal(v.cours.reel.eveil, 100 * MIN); assert.equal(v.cours.reel.repas[0].t, T(8, 50));
+store.poser(lv.id, { leve: T(9) }, { remplace: false }); v = vue(10); assert.equal(v.cours.reel.eveil, 60 * MIN); note('dodo', T(10, 30)); v = vue(11); assert.equal(v.cours.reel.eveil, 90 * MIN); assert.ok(v.cours.reel.dort);
+
 /* Une matinée jamais notée se passe, un nom absurde aussi */
 vider(); profil(); note('bib', T(7, 30), { ml: 110 }); note('bib', T(16), { ml: 110 }); v = vue(16, 5); assert.equal(noms(), 'Réveil > Après-midi'); assert.equal(v.lignes[1].etat, 'vide');
 

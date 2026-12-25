@@ -90,8 +90,8 @@ export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
   const limite = (eveilMax + 60) * MIN; // au-delà, on ne devine plus l'heure du réveil
   const ouvre = (debut) => { c = { debut, repas: [], dodos: [], couches: [], autres: [], cles: new Set() }; r.push(c); };
   const avec = (cle) => r.find((t) => t.cles.has(cle));
-  /** Son dernier dodo, si rien n'a été mangé depuis. */
-  const dernierDodo = (t) => { const d = t?.dodos.at(-1), b = t?.repas.at(-1); return d && !(b && b.t >= d.vers) ? d : null; };
+  /** Son dernier dodo, si rien n'a été mangé depuis. `meme` : les parents comptent l'éveil qui suit dans la même tranche. */
+  const dernierDodo = (t) => { const d = t?.dodos.at(-1), b = t?.repas.at(-1); return d && !(d.e.meme && d.e.fin) && !(b && b.t >= d.vers) ? d : null; };
   for (const p of pts) {
     const marque = p.marque || noms.get(p.e.id), choisie = dansDe(p.e), miennes = [`=${p.e.id}`, ...(marque ? [`=${marque.id}`] : [])];
     const la = choisie ? avec(choisie) : miennes.map(avec).find(Boolean), forcee = !!choisie && !la;
@@ -101,21 +101,26 @@ export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
       const loin = !!c && (p.repas && avant ? p.t - avant.t >= MEME_REPAS : p.t - c.debut > limite);
       if (!c) ouvre(p.t);
       else if (p.dodo && !forcee) { /* le dodo termine la tranche en cours */ }
-      else if (d && p.t < d.vers) { // nourrie ou changée en dormant : le dodo se partage entre les deux tranches
+      else if (d && p.t < d.vers && !d.encours && d.vers - p.t < MEME_REPAS) { // biberon noté juste avant le réveil : elle ne l'a pas bu en dormant, son éveil commence ici
+        ouvre(p.t); c.leve = d.vers; c.issu = d.e;
+      } else if (d && p.t < d.vers) { // nourrie ou changée en dormant : le dodo se partage entre les deux tranches
         const reste = { ...d, de: p.t, suite: true };
         d.vers = p.t; d.encours = false; ouvre(p.t); c.dodos.push(reste);
-      } else if (d) ouvre(reveil);
+      } else if (d) { ouvre(reveil); if (reveil === d.vers) c.issu = d.e; }
       else if (marque?.plus || forcee || (p.repas && loin)) { ouvre(p.t); c.coupe = !!marque?.plus || !loin; }
       cible = c;
     }
     [choisie, ...miennes].forEach((x) => x && cible.cles.add(x));
     cible.marque ||= marque;
     if (choisie[0] === '=') cible.repere = store.lireFiche(choisie.slice(1)).t; // elle garde l'heure de la note qu'on a rejointe
+    if (Number.isFinite(p.e.leve) && !cible.issu) { // l'heure du réveil donnée par les parents, quand aucun dodo ne la dit
+      if (p.e.leve < cible.debut) cible.debut = Math.max(p.e.leve, r[r.indexOf(cible) - 1]?.debut + 1 || 0); else cible.leve = p.e.leve;
+    }
     if (p.repas) cible.repas.push(p.repas); else if (p.couche) cible.couches.push(p.couche); else if (p.dodo) cible.dodos.push(p.dodo);
   }
   // Réveillée et pas encore nourrie : la tranche suivante a déjà commencé.
   const d = dernierDodo(c);
-  if (d && !d.encours && maintenant < fin && maintenant >= d.vers - 2 * MIN && maintenant - d.vers < 12 * HEURE) { ouvre(d.vers); c.attente = true; }
+  if (d && !d.encours && maintenant < fin && maintenant >= d.vers - 2 * MIN && maintenant - d.vers < 12 * HEURE) { ouvre(d.vers); c.attente = true; c.issu = d.e; }
 
   for (const e of tous) {
     if (['dodo', 'bib', 'repas', 'tranche'].includes(e.k) || change(e)) continue;
@@ -132,7 +137,8 @@ export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
     t.plus = !!t.marque?.plus;
     t.coupee = !!suivante?.coupe;
     // Un biberon en plus au milieu d'un éveil ne remet pas l'éveil à zéro.
-    t.depuis = t.coupe && precedente && !precedente.dodos.length ? precedente.depuis : t.debut;
+    t.reveil = t.leve ?? t.debut; // le début de son éveil
+    t.depuis = t.coupe && precedente && !precedente.dodos.length ? precedente.depuis : t.reveil;
     t.fin = suivante ? suivante.debut : Math.min(maintenant, fin);
     t.derniere = !suivante;
     t.ref = t.repere ?? t.repas[0]?.t ?? (t.attente ? maintenant : t.marque ? t.marque.t : t.debut);
@@ -141,9 +147,13 @@ export function reelles(deb, fin, maintenant = Date.now(), eveilMax = 90) {
     t.dort = t.dodos.some((x) => x.encours);
     const moment = [...t.cles].find(estMoment);
     if (moment) { t.jour = moment.slice(0, 10); t.moment = moment.slice(11); }
-    if (t.dodos.length) { let de = t.debut; t.eveil = 0; for (const x of t.dodos) { t.eveil += Math.max(0, x.de - de); de = Math.max(de, x.vers); } }
-    else if (t.derniere && maintenant - t.debut < 9 * HEURE) { t.eveil = Math.max(0, maintenant - t.debut); t.eveilEnCours = true; }
-    else if (suivante) t.eveilSansDodo = suivante.debut - t.debut;
+    if (t.dodos.length) {
+      let de = t.reveil; t.eveil = 0; for (const x of t.dodos) { t.eveil += Math.max(0, x.de - de); de = Math.max(de, x.vers); }
+      const d = t.dodos.at(-1);
+      if (d.e.meme && d.e.fin && !d.encours && (suivante || maintenant - de < 9 * HEURE)) { t.apres = d; t.depuis = de; t.eveil += Math.max(0, (suivante ? suivante.debut : maintenant) - de); t.eveilEnCours = !suivante; }
+    }
+    else if (t.derniere && maintenant - t.debut < 9 * HEURE) { t.eveil = Math.max(0, maintenant - t.reveil); t.eveilEnCours = true; }
+    else if (suivante) t.eveilSansDodo = Math.max(0, suivante.debut - t.reveil);
   });
   return r;
 }
@@ -171,7 +181,7 @@ export function suivre(duJour, plan, reel = duJour) {
     const t = debut(r), la = places.get(r);
     if (la !== undefined) { if (b[la].des <= t) dernier = Math.max(dernier, la); continue; }
     if (r.plus || r.moment) continue; // créée par vous : elle a déjà son nom
-    const avant = reel[reel.indexOf(r) - 1], suite = dernier < 0 || avant?.dodos.at(-1)?.vers === r.debut;
+    const avant = reel[reel.indexOf(r) - 1], suite = dernier < 0 || !!avant?.apres || avant?.dodos.at(-1)?.vers === (r.leve ?? r.debut);
     let j = dernier + 1;
     while (j < plan.length && (paires.has(plan[j]) || t >= b[j][j > dernier + 1 ? 'fini' : suite ? 'suite' : 'jusqua'])) j++;
     if (j < plan.length && t >= b[j].des) { paires.set(plan[j], r); dernier = j; }

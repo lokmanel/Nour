@@ -12,6 +12,8 @@ La baguette de chaque tranche ouvre « Que s'est-il passé ? » : tout ce qu'on 
 
 « Nouvelle tranche » ajoute un moment à soi, avec le nom qu'on veut et ce qui s'y est passé. Toute tranche commencée se renomme, et la liste des moments se modifie depuis l'accueil. Tout est partagé entre les deux téléphones. Les courbes sont dans Rythme, les repères de son âge et la santé dans Éveil.
 
+Chrono oublié ? En notant un dodo, on met l'heure du début et « Elle dort encore » : le chrono continue depuis là. Toucher le soleil d'une tranche règle de la même façon l'heure du réveil, et permet de compter cet éveil dans la tranche d'avant. Un biberon noté juste avant le réveil appartient à ce réveil.
+
 Un réveil noté par erreur se rattrape sans limite de temps : « Elle dort encore », sur l'accueil ou en touchant le dodo, efface le réveil et le chrono continue depuis le vrai début.
 
 ## Où vont les données

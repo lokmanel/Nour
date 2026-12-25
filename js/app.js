@@ -9,10 +9,10 @@ import { h, sonNom, ageActuel, etape, look, profil, suivi, jourActuel, TYPES } f
 import { ETAPES } from './contenu.js';
 import { preparer, paillettes, paillettesSur, envol, transformation, reduit } from './magie.js';
 import { noter, urgence, endormir, reveiller, reprendre, dire, surNote, feuilleOuverte } from './feuilles.js';
-import { accueil, resumeMedecin } from './vues/accueil.js';
+import { accueil, trancheVive, resumeMedecin } from './vues/accueil.js';
 import { rythme } from './vues/rythme.js';
 import { adapter, nouvelle } from './vues/journee.js';
-import { ouvrirTranche, noterDans, baguette } from './vues/tranche.js';
+import { ouvrirTranche, ouvrirEveil, noterDans, baguette } from './vues/tranche.js';
 import { journeeEnTranches, trancheDe } from './tranches.js';
 import { rituels, cocher, editerRituel, editerTexte } from './vues/rituels.js';
 import { eveil, dateRdv, editerPremiere } from './vues/eveil.js';
@@ -71,7 +71,7 @@ function etatDuLien() { const b = $('#lien'), m = sync.statut.mode; b.dataset.mo
 /* « Elle s'endort » et « Elle est réveillée » sont à la même place : quand l'un remplace l'autre (double toucher,
    ou l'autre parent qui vient de noter), le doigt déjà parti ne doit pas faire l'inverse de ce qu'il voulait. */
 let dernierPied, bascule = -Infinity;
-const tropTot = (b) => b.closest('.mnt__pied') && performance.now() - bascule < 900;
+const tropTot = (b) => b.matches('.mnt__pied .bouton') && performance.now() - bascule < 900;
 
 function rendre(entree) {
   if (!store.reglage('profil')) return;
@@ -114,6 +114,7 @@ const gestes = {
   vu: () => { paillettesSur(cible, 10); ui.neuf = []; vuMaintenant(); rendre(); },
   nouvelle: () => nouvelle(ui.jour ? debutJournee(ui.jour, profil().debut) + 6 * 3600000 : 0, montrer),
   tranche: (id) => dansTranche(id, ouvrirTranche), case: (id, k) => dansTranche(id, (l, j) => noterDans(l, j, k)),
+  eveil: (id) => { if (id) return dansTranche(id, ouvrirEveil); const l = trancheVive(journeeEnTranches(jourActuel())); if (l) ouvrirEveil(l); },
   jour: (k) => { if (ui.vue !== 'accueil') aller('accueil'); ui.jour = k === jourActuel() ? null : k; rendre(true); },
   graph: (c, k) => { ui.graph[c] = k; rendre(); }, rituel: (k) => { ui.rituel = k; rendre(true); },
   cocher: (q, i) => { const r = cible.getBoundingClientRect(), fini = cocher(q, +i); paillettes(r.left + 26, r.top + r.height / 2, 12, { vitesse: 120 }); if (fini) transformation({ look: look(), titre: { matin: 'Bonjour, petite fée', soir: 'Rituel accompli' }[q], texte: { matin: 'La journée peut commencer.', soir: 'Chut… elle s’endort dans sa poussière d’étoiles.' }[q] }); },

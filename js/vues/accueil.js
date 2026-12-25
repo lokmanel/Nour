@@ -24,10 +24,10 @@ function maintenant(j, c, su) {
   const repas = p?.quoi === 'repas' ? 'repas' : 'bib', motRepas = repas === 'bib' ? 'biberon' : 'repas';
   if (su.dort) {
     quoi = 'elle dort depuis'; grand = depuis(t - su.dort.t);
-    bouton = `<button class="bouton bouton--lune bouton--large" data-a="reveil">${icone('vitd')} Elle est réveillée</button>`;
+    bouton = `<button class="bouton bouton--lune bouton--large" data-a="reveil">${icone('vitd')} Elle est réveillée</button><button class="lien" data-a="noter:dodo">Réveillée plus tôt ? Mettre l’heure</button>`;
   } else if (r && !r.attente) {
     quoi = 'éveillée depuis'; grand = depuis(t - r.depuis);
-    bouton = `<button class="bouton bouton--lune bouton--large" data-a="dort">${icone('dodo')} Elle s’endort</button>`;
+    bouton = `<button class="bouton bouton--lune bouton--large" data-a="dort">${icone('dodo')} Elle s’endort</button><button class="lien" data-a="noter:dodo">Elle dort déjà ? Mettre l’heure du début</button>`;
   } else {
     if (r) { quoi = 'réveillée depuis'; grand = depuis(t - r.debut); } else grand = d ? 'Bonjour, petite fée' : 'On commence ?';
     if (!r) sous = d ? 'Notez son premier repas, sa journée se remplit toute seule.' : 'Notez son prochain biberon : sa journée se remplit toute seule.';
@@ -37,7 +37,7 @@ function maintenant(j, c, su) {
   const nourrie = !!r?.repas.length, dodos = r?.dodos || [];
   const mailles = [
     maille({ k: nourrie && !r.ml ? 'repas' : repas, nom: motRepas === 'repas' ? 'Repas' : 'Biberon', fait: nourrie, val: nourrie ? nomRepas(r) : 'à noter', sous: nourrie ? hm(r.repas[0].t) : '', geste: nourrie && r.repas.length === 1 ? `corriger:${h(r.repas[0].id)}` : `noter:${repas}` }),
-    maille({ k: 'vitd', nom: 'Éveil', fait: !!dodos.length, vif: !su.dort && !!r?.eveilEnCours, val: r?.eveilEnCours ? court(Math.max(0, t - r.depuis) / MIN) : r?.eveil !== undefined ? court(r.eveil / MIN) : '…' }),
+    maille({ k: 'vitd', nom: 'Éveil', fait: !!dodos.length, vif: !su.dort && !!r?.eveilEnCours, val: r?.eveilEnCours ? court(Math.max(0, t - r.depuis) / MIN) : r?.eveil !== undefined ? court(r.eveil / MIN) : '…', geste: r ? 'eveil' : '' }),
     maille({ k: 'couche', nom: 'Couche', fait: !!r?.couches.length, val: r?.couches.length ? nomCouche(r.couches) : 'à noter', sous: r?.couches.length ? hm(r.couches[r.couches.length - 1].t) : '', geste: 'noter:couche' }),
     maille({ k: 'dodo', nom: 'Dodo', fait: dodos.length && !r.dort, vif: !!su.dort, val: su.dort ? court((r?.dodo ?? t - su.dort.t) / MIN) : dodos.length ? court(r.dodo / MIN) : 'à noter', sous: dodos.length ? hm(dodos[0].de) : '', geste: 'noter:dodo' }), // pendant un dodo, ouvre « Elle dort » : un simple toucher n'arrête rien
   ];
@@ -47,7 +47,7 @@ function maintenant(j, c, su) {
     <div class="mnt__pied">${bouton}${d ? `<p class="mnt__info">Dernier biberon <b>il y a ${depuis(t - d.t)}</b>, ${d.ml} ml${d.par ? ` par ${h(d.par)}` : ''}</p>` : ''}</div></section>`;
 }
 /** Tôt le matin, la tranche en cours peut encore appartenir à la nuit d'hier. */
-function trancheVive(j) {
+export function trancheVive(j) {
   if (j.cours) return j.cours;
   const l = journeeEnTranches(decaleCle(j.k, -1)).lignes.filter((x) => x.reel).pop();
   return l?.reel.derniere && Date.now() - l.reel.ref < 14 * HEURE ? l : null;

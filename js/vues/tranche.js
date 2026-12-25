@@ -4,7 +4,7 @@ import { icone } from '../icones.js';
 import { h, TYPES, typesVisibles } from '../commun.js';
 import { hm, MIN } from '../age.js';
 import { court, placeDans, ancre } from '../tranches.js';
-import { feuille, noter } from '../feuilles.js';
+import { feuille, noter, noterEveil } from '../feuilles.js';
 import { nommer } from './journee.js';
 
 export const nomCouche = (l) => (l.length > 1 ? `${l.length} fois` : l[0].pipi && l[0].selles ? 'pipi, selles' : l[0].selles ? 'selles' : 'pipi');
@@ -40,11 +40,13 @@ export function ouvrirTranche(l, j) {
   feuille({
     titre: h(l.nom), sous: 'Que s’est-il passé ?', qui: 'solea',
     contenu: `${gestes()}${l.notes.length ? `<h3 class="ss-titre">Déjà noté</h3><ol class="fil">${l.notes.map(evenementHtml).join('')}</ol>` : ''}
+      ${r?.issu && !r.repas.length || r?.apres ? `<button type="button" class="lien" data-eveil>${icone('vitd')} Changer son éveil de tranche</button>` : ''}
       ${a || m ? `<div class="liens"><button type="button" class="lien" data-nom>${icone('crayon')} ${m?.plus ? 'Renommer ou supprimer' : l.nom === 'En plus' ? 'Lui donner un nom' : 'Renommer'}</button>${parts}</div>` : ''}
       ${l.prevu?.mot ? `<p class="petit">${l.prevu.mot}</p>` : ''}`,
     pret(f) {
       surGeste(f, (k) => noterDans(l, j, k));
       f.querySelectorAll('.ev').forEach((b) => b.addEventListener('click', () => { const e = store.lireFiche(b.dataset.a.slice(9)); if (e) noter(e.k, e); }));
+      f.querySelector('[data-eveil]')?.addEventListener('click', () => ouvrirEveil(l));
       f.querySelector('[data-nom]')?.addEventListener('click', () => nommer(a?.id, m?.id));
       f.querySelectorAll('[data-part]').forEach((b) => b.addEventListener('click', () => nommer(b.dataset.part, null, true)));
     },
@@ -66,6 +68,10 @@ export function baguette(j, creer) {
   });
 }
 
+/** Le soleil : l'heure de son réveil. */
+const eveilReglable = (r) => !!r && !!(r.issu || r.apres || ancre(r));
+export const ouvrirEveil = (l) => eveilReglable(l.reel) && noterEveil(l.reel, l.nom, ancre(l.reel));
+
 /* --- Dans la liste ------------------------------------------------------------------------ */
 export function ligneHtml(l) {
   const { reel: r, prevu: p, etat } = l;
@@ -77,7 +83,7 @@ export function ligneHtml(l) {
   return `<li class="tr tr--${r ? etat : 'libre'}" data-l="${h(l.id)}"${etat === 'cours' ? ' aria-current="true"' : ''}>
     <button class="tr__tete" data-a="tranche:${h(l.id)}"><b>${h(l.nom)}</b>${heure ? `<span class="tr__h">${heure}</span>` : ''}<span class="tr__bag">${icone('baguette')}</span></button>
     ${r ? `<div class="tr__g">${cas(r.repas.length && !r.ml ? 'repas' : p?.quoi || 'bib', r.repas, r.repas.length ? nomRepas(r) : '', 'rose')}
-      <span class="cs cs--soleil${eveil === undefined ? ' cs--rien' : ''}">${icone('vitd')}<b>${eveil === undefined ? 'éveil' : r.dodos[0]?.suite && !eveil ? 'aucun' : court(eveil / MIN)}</b></span>
+      <button class="cs cs--soleil${eveil === undefined ? ' cs--rien' : ''}" ${eveilReglable(r) ? `data-a="eveil:${h(l.id)}"` : 'disabled'}>${icone('vitd')}<b>${eveil === undefined ? 'éveil' : r.dodos[0]?.suite && !eveil ? 'aucun' : court(eveil / MIN)}</b></button>
       ${cas('couche', r.couches, r.couches.length ? nomCouche(r.couches) : '', 'lagon')}
       ${cas('dodo', r.dodos.map((d) => d.e), court(r.dodo / MIN), 'violet')}</div>` : ''}
     ${l.autres.length ? `<p class="tr__aussi">${l.autres.map((e) => `<button data-a="corriger:${h(e.id)}">${icone(e.k)}<span>${e.k === 'note' ? `« ${h(e.mot?.slice(0, 60))} »` : `${TYPES[e.k]?.nom}${['temp', 'med', 'ventre', 'poids'].includes(e.k) ? ` ${h(TYPES[e.k].dire(e))}` : ''}`} <small>${hm(e.t)}</small></span></button>`).join('')}</p>` : ''}</li>`;

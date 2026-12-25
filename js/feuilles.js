@@ -111,13 +111,13 @@ function garder(k, donnees, avant, depuis) {
   const id = avant?.id || store.nouvelId();
   if (depuis) paillettesSur(depuis, 20);
   const ailleurs = placeChoisie();
-  const f = store.poser(id, { ...donnees, k, par: avant?.par, dans: ailleurs || (avant ? avant.dans : ici ? bonJour(ici.dans, donnees.t) : undefined) });
+  const f = store.poser(id, { ...donnees, k, par: avant?.par, leve: donnees.leve ?? avant?.leve, meme: donnees.fin ? ('meme' in donnees ? donnees.meme : avant?.meme) : undefined, dans: ailleurs || (avant ? avant.dans : ici ? bonJour(ici.dans, donnees.t) : undefined) });
   fermer();
   if (navigator.vibrate) navigator.vibrate(12);
   const d = TYPES[k].dire(f);
   const la = trancheDe(f), jour = la?.j.k, hier = jour === decaleCle(jourActuel(), -1);
   const ou = la && la.l.nom !== 'En plus' ? ` dans ${la.l.nom}${la.j.auj ? '' : `, ${hier ? 'hier' : dateLongue(jour)}`}` : '';
-  const phrase = ailleurs ? `Rangé${ou || ', c’est fait'}` : k === 'dodo' && !f.fin ? (avant?.fin ? `Le chrono reprend, elle dort depuis ${duree(Date.now() - f.t)}` : 'Bonne nuit, le chrono tourne') : k === 'dodo' && !avant?.fin ? `Dodo de ${duree(f.fin - f.t)}, noté${ou}` : avant ? 'C’est corrigé' : `${TYPES[k].nom}${d ? ` : ${d}` : ''}, noté${ou}`;
+  const phrase = ailleurs ? `Rangé${ou || ', c’est fait'}` : k === 'dodo' && !f.fin ? (avant || Date.now() - f.t >= MIN ? `Le chrono ${avant?.fin ? 'reprend' : 'tourne'}, elle dort depuis ${duree(Date.now() - f.t)}` : 'Bonne nuit, le chrono tourne') : k === 'dodo' && !avant?.fin ? `Dodo de ${duree(f.fin - f.t)}, noté${ou}` : avant ? 'C’est corrigé' : `${TYPES[k].nom}${d ? ` : ${d}` : ''}, noté${ou}`;
   dire(phrase, () => (avant ? store.restaurer(avant) : store.supprimer(id)));
   quandNote(f, !avant);
   return f;
@@ -177,29 +177,42 @@ export function endormir(t = Date.now()) {
   const d = suivi().dort; if (d) return dire(`Elle dort déjà, le chrono tourne depuis ${hm(d.t)}`); // lancé entre-temps par l'autre parent
   ici = null; garder('dodo', { t });
 }
-export function reveiller(d, fin = Date.now()) { return garder('dodo', { ...d, fin: Math.max(d.t + MIN, fin) }, d); }
+export function reveiller(d, fin = Date.now(), avant = d) { return garder('dodo', { ...d, fin: Math.max(d.t + MIN, fin) }, avant); }
 /** Elle dort encore : on oublie le réveil, le chrono continue depuis le vrai début. */
 export function reprendre(d) { return garder('dodo', { ...d, fin: undefined }, d); }
 
+/** Un dodo : son début, puis « elle dort encore » (le chrono tourne depuis ce début) ou « elle est réveillée » (on met la fin). */
 function noterDodo(e, quand, jusqua) {
-  const enCours = !e && !quand && suivi().dort;
-  if (e || !enCours) {
-    const fini = !!e?.fin || !!quand;
+  const su = suivi(), enCours = !e && su.dort;
+  if (e || !enCours || quand) {
+    const chrono = e ? !e.fin || e.id === su.fini?.id : !enCours; // un vieux dodo, ou un deuxième en même temps, ne peut pas continuer
+    let fini = e ? !!e.fin : !!quand;
     feuille({
-      titre: e ? 'Corriger le dodo' : 'Un dodo', sous: e || quand ? '' : 'Le chrono tourne sur vos deux téléphones', ou: ici?.nom, qui: 'selene',
-      contenu: `${e || quand ? '' : `<div class="choix" role="group" aria-label="Quel dodo ?"><button type="button" data-mode="debut" aria-pressed="true">Elle s’endort</button><button type="button" data-mode="fini" aria-pressed="false">Déjà fini</button></div>`}
-        ${heureHtml(e?.t || quand, 'quand', 'Endormie')}<div data-fin ${fini ? '' : 'hidden'}>${heureHtml(e ? e.fin || Date.now() : jusqua || 0, 'fin', 'Réveillée')}</div>
-        ${e && !fini ? '<button type="button" class="lien" data-ajoute-fin>Ajouter l’heure du réveil</button>' : ''}${e && e.id === suivi().fini?.id ? `<button type="button" class="bouton bouton--contour bouton--large" data-encore>${icone('dodo')} Elle dort encore</button>` : ''}${motHtml(e)}${pied(e ? 'Corriger' : quand ? 'Noter ce dodo' : 'Bonne nuit, petite fée', e)}`,
+      titre: e ? 'Corriger le dodo' : 'Un dodo', sous: chrono ? 'Chrono oublié ? Mettez l’heure du début, il continue depuis là' : '', ou: ici?.nom, qui: 'selene',
+      contenu: `${heureHtml(e?.t || quand, 'quand', 'Endormie à')}
+        ${chrono ? `<div class="choix" role="group" aria-label="Et maintenant ?"><button type="button" data-mode="chrono" aria-pressed="${!fini}">Elle dort encore</button><button type="button" data-mode="fini" aria-pressed="${fini}">Elle est réveillée</button></div><p class="petit" data-depuis></p>` : ''}
+        <div data-fin>${heureHtml(e ? e.fin || Date.now() : jusqua || 0, 'fin', 'Réveillée à')}</div>${motHtml(e)}${pied('', e)}`,
       pret(f) {
-        let avecFin = fini;
-        const ok = f.querySelector('[data-ok]'), zoneFin = f.querySelector('[data-fin]');
-        f.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { avecFin = b.dataset.mode === 'fini'; zoneFin.hidden = !avecFin; ok.textContent = avecFin ? 'Noter ce dodo' : 'Bonne nuit, petite fée'; f.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b)); if (avecFin) f.querySelector('[data-heure=quand] [data-moins="60"]').click(); }));
-        f.querySelector('[data-encore]')?.addEventListener('click', () => reprendre(e));
-        f.querySelector('[data-ajoute-fin]')?.addEventListener('click', (ev) => { avecFin = true; zoneFin.hidden = false; ev.target.remove(); });
-        const t = lireHeure(f), fin = lireHeure(f, 'fin'); brancherSuppr(f, e);
+        const ok = f.querySelector('[data-ok]'), t = lireHeure(f), fin = lireHeure(f, 'fin'); brancherSuppr(f, e);
+        const debut = () => Math.min(t(), Date.now());
+        const montrer = () => {
+          f.querySelector('[data-fin]').hidden = !fini;
+          f.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', (x.dataset.mode === 'fini') === fini));
+          const d = f.querySelector('[data-depuis]'); if (d) { d.hidden = fini; d.innerHTML = `Le chrono affichera <b>${duree(Date.now() - debut())}</b>.`; }
+          ok.textContent = fini ? (e ? 'Corriger' : 'Noter ce dodo') : e ? 'Continuer le chrono' : 'Lancer le chrono';
+        };
+        f.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+          fini = b.dataset.mode === 'fini';
+          if (fini) f.querySelector('[data-heure=quand] [data-moins="0"][aria-pressed=true]') && f.querySelector('[data-heure=quand] [data-moins="60"]').click();
+          montrer();
+        }));
+        f.querySelector('[data-heure=quand]').addEventListener('click', () => montrer()); f.querySelector('[data-heure=quand]').addEventListener('input', () => montrer());
+        montrer();
         ok.addEventListener('click', () => {
-          const de = t(), a = avecFin ? fin() : undefined;
-          if (avecFin && a <= de) { dire('Le réveil doit être après l’endormissement'); return; }
+          const de = fini ? t() : debut(), a = fini ? fin() : undefined;
+          if (fini && a <= de) return dire('Le réveil doit être après l’endormissement');
+          if (!fini && Date.now() - de > 16 * 60 * MIN) return dire('Vérifiez l’heure du début');
+          if (!fini && (!e || e.fin) && store.evenements('dodo').some((x) => x.id !== e?.id && x.t > de)) return dire('Un autre dodo est noté après : mettez l’heure du réveil');
           garder('dodo', { t: de, fin: a, ...avecMot(f) }, e, ok);
         });
       },
@@ -208,11 +221,39 @@ function noterDodo(e, quand, jusqua) {
   }
   feuille({
     titre: 'Elle dort', sous: `Depuis ${hm(enCours.t)}, soit ${duree(Date.now() - enCours.t)}`, qui: 'selene',
-    contenu: `${heureHtml(0, 'quand', 'Réveillée')}<button type="button" class="lien" data-corrige>Corriger l’heure du début</button>${pied('Elle est réveillée')}`,
+    contenu: `${heureHtml(0, 'quand', 'Réveillée à')}<button type="button" class="lien" data-corrige>Corriger l’heure du début</button>${pied('Elle est réveillée')}`,
     pret(f) {
       const t = lireHeure(f);
       f.querySelector('[data-ok]').addEventListener('click', (ev) => garder('dodo', { ...enCours, fin: Math.max(enCours.t + MIN, t()) }, enCours, ev.currentTarget));
       f.querySelector('[data-corrige]').addEventListener('click', () => noterDodo(enCours));
+    },
+  });
+}
+
+/* --- Éveil : on corrige son début, le chrono suit ---------------------------------- */
+/** r : la tranche. a : la note qui la porte, si aucun dodo ne dit quand elle s'est réveillée.
+    Tant qu'aucun repas ne suit, cet éveil peut aussi compter dans la tranche du dodo d'avant. */
+export function noterEveil(r, nom, a) {
+  ici = null;
+  const apres = r.apres, debut = apres ? apres.vers : r.reveil, suite = !apres && r.dodos.find((d) => !d.suite), source = store.lireFiche((apres?.e || r.issu)?.id);
+  const autre = !apres && source && !r.repas.length && !r.plus && trancheDe(source)?.l, choix = apres ? [[1, nom], [0, 'La tranche suivante']] : autre && autre.nom !== nom ? [[1, autre.nom], [0, nom]] : null;
+  feuille({
+    titre: 'Son éveil', sous: suite ? `De ${hm(debut)} à ${hm(suite.de)}` : r.eveilEnCours ? 'Le chrono continue depuis cette heure' : '', ou: nom, qui: 'solea',
+    contenu: `${choix ? `<div class="champ"><span class="champ__nom" id="l-ou">Compter cet éveil dans</span><div class="choix" role="group" aria-labelledby="l-ou">${choix.map(([m, x]) => `<button type="button" data-meme="${m}" aria-pressed="${!!m === !!apres}">${h(x)}</button>`).join('')}</div></div>` : ''}${heureHtml(debut, 'quand', 'Réveillée à')}${r.eveilEnCours ? '<p class="petit" data-depuis></p>' : ''}
+      ${suite ? '<button type="button" class="lien" data-dodo>Changer l’heure où elle s’est endormie</button>' : ''}${pied(r.eveilEnCours ? 'Continuer le chrono' : 'Corriger')}`,
+    pret(f) {
+      const t = lireHeure(f), d = f.querySelector('[data-depuis]'), montrer = () => { if (d) d.innerHTML = `Le chrono affichera <b>${duree(Math.max(0, Date.now() - t()))}</b>.`; };
+      f.querySelector('[data-heure]').addEventListener('input', montrer); montrer();
+      f.querySelector('[data-dodo]')?.addEventListener('click', () => noter('dodo', suite.e));
+      let meme = !!apres; f.querySelectorAll('[data-meme]').forEach((b) => b.addEventListener('click', () => { meme = b.dataset.meme === '1'; f.querySelectorAll('[data-meme]').forEach((x) => x.setAttribute('aria-pressed', x === b)); }));
+      f.querySelector('[data-ok]').addEventListener('click', (ev) => {
+        const q = t();
+        if (q > Date.now() + MIN) return dire('Cette heure n’est pas encore passée');
+        if (suite && q >= suite.de) return dire(`Elle s’est endormie à ${hm(suite.de)} : mettez une heure avant`);
+        if (source && q <= source.t) return dire(`Elle s’est endormie à ${hm(source.t)} : mettez une heure après`);
+        if (source) reveiller({ ...source, meme: meme ? 1 : undefined }, q, source); else if (a) garder(a.k, { ...a, leve: q }, a, ev.currentTarget);
+        dire(meme !== !!apres ? (meme ? `Éveil compté dans ${choix[0][1]}` : 'Éveil compté dans la tranche suivante') : r.eveilEnCours ? `Éveillée depuis ${duree(Math.max(0, Date.now() - q))}, le chrono continue` : 'C’est corrigé', () => store.restaurer(source || a));
+      });
     },
   });
 }
