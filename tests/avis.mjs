@@ -47,7 +47,7 @@ globalThis.fetch = async (url, o = {}) => {
   if (!url.startsWith(U)) { recus.push({ url, h: o.headers, corps: Buffer.from(o.body) }); return new Response(null, { status: reponse(url) }); }
   if (panne) throw new Error('hors ligne'); envois.push(o.body); return S.default.fetch(new Request(url, { ...o, headers: { origin: ORIGINE } }), env);
 };
-const tour = async () => { N.programmer(0); await new Promise((ok) => setTimeout(ok, 60)); }, sonner = async () => { assert.ok(reveil, 'aucun réveil prévu'); decalage = reveil + 20 - VRAI(); reveil = 0; await objet.alarm(); return recus.splice(0); };
+const tour = async () => { N.programmer(0); await new Promise((ok) => setTimeout(ok, 60)); }, sonner = async () => { assert.ok(reveil, 'aucun réveil prévu'); decalage = reveil + 20 - VRAI(); reveil = 0; await objet.alarm(); return recus.splice(0).sort((x, y) => (x.url < y.url ? 1 : -1)); }; // envoyés ensemble : l'ordre d'arrivée ne compte pas
 const tel = (n) => { const e = createECDH('prime256v1'); e.generateKeys(); return { e, auth: randomBytes(16), endpoint: `https://web.push.apple.com/${n}` }; }, A = tel('papa'), B = tel('maman');
 /** Ce que fait un téléphone : vérifier la signature du service, ouvrir l'enveloppe (RFC 8291), puis le texte (sw.js). */
 const ouvrir = async (t, m) => {
