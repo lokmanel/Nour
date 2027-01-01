@@ -1,0 +1,9 @@
+{
+  "name": "petite-fee-notifications",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "vars": { "ORIGINE": "https://lokmanel.github.io" },
+  "durable_objects": { "bindings": [{ "name": "REVEIL", "class_name": "Reveil" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Reveil"] }]
+}

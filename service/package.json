@@ -1,0 +1,8 @@
+{
+  "name": "petite-fee-notifications",
+  "description": "Le mini-service qui envoie les notifications de Petite Fée à l'heure dite.",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

@@ -30,6 +30,7 @@ const D = {
   travail: `<rect x="6.500" y="6.500" width="19" height="13.500" rx="2" fill="#fff4c2" ${T}/><path d="M3 24.500h26l-1.300 2a1.500 1.500 0 0 1-1.300.8H5.600a1.500 1.500 0 0 1-1.300-.8z" fill="#c9a4ff" ${T}/><path d="M11 11.500h7M11 15h4.500" fill="none" ${T} stroke-width="1.800"/>`,
   coeur: `<path d="M16 27C9 22 4.500 17.800 4.500 12.300 4.500 8.800 7.200 6.300 10.300 6.300c2.400 0 4.500 1.300 5.700 3.600 1.200-2.300 3.300-3.600 5.700-3.600 3.100 0 5.800 2.500 5.800 6C27.500 17.800 23 22 16 27z" fill="#ff8fd0" ${T}/>`,
   calendrier: `<rect x="4.500" y="6.500" width="23" height="21" rx="4" fill="var(--carte)" ${T}/><path d="M4.500 13.500V10.500a4 4 0 0 1 4-4h15a4 4 0 0 1 4 4v3z" fill="#ff8fd0" ${T}/><path d="M10.500 3.500v5M21.500 3.500v5" fill="none" ${T} stroke-width="2.600"/><path d="M10.500 18.500h.1M16 18.500h.1M21.500 18.500h.1M10.500 23h.1M16 23h.1" ${T} stroke-width="3"/>`,
+  cloche: `<path d="M16 4.500c-5 0-8 3.700-8 8.500 0 6-3.500 7.500-3.500 10h23c0-2.500-3.500-4-3.500-10 0-4.800-3-8.500-8-8.500z" fill="#ffd23f" ${T}/><path d="M12.800 26.500a3.300 3.300 0 0 0 6.400 0" fill="none" ${T}/><path d="M16 4.500V3" fill="none" ${T}/>`,
   etoile: `<path d="${E}" fill="#ffd23f" ${T}/>`,
 };
 export const icone = (nom, classe = '') => `<svg class="ico ${classe}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${D[nom] || D.etoile}</svg>`;

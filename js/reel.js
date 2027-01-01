@@ -30,7 +30,7 @@ export const vecues = (k) => garde(k, () => (k > jourActuel() ? [] : journeeEnTr
   const suivi = r.apres || r.eveilEnCours || (!r.dodos.length && r.coupee); // son éveil va jusqu'à la tranche d'après, ou jusqu'à maintenant
   if (suivi) met('eveil', t, r.fin); else if (!r.dodos.length) met('flou', t, Math.min(r.fin, t + FLOU));
   return {
-    id: l.id, k, nom: l.nom, cle: l.prevu?.cle, bouts, encours: r.dort ? 'dodo' : r.eveilEnCours ? 'eveil' : '',
+    id: l.id, k, nom: l.nom, cle: l.prevu?.cle, bouts, encours: r.dort ? 'dodo' : r.eveilEnCours ? 'eveil' : '', depuis: r.dort ? r.dodos.at(-1).de : r.depuis,
     eveil: r.eveil !== undefined ? r.eveil / MIN : suivi ? r.eveilSansDodo / MIN : undefined, dodo: r.dodos.length ? r.dodo / MIN : undefined,
   };
 })));
@@ -43,6 +43,14 @@ export const vecu = (k) => garde(`j${k}`, () => {
     bouts: t.bouts.filter((x) => x.a > a && x.de < b).map((x) => ({ sorte: x.sorte, de: (Math.max(x.de, a) - zero) / MIN, a: (Math.min(x.a, b) - zero) / MIN })),
   })).filter((t) => t.bouts.length);
 });
+
+/** Où en est-elle : sa tranche en cours, éveillée ou endormie, et depuis quand. */
+export const enCours = () => { const auj = jourActuel(); return [auj, decaleCle(auj, -1)].map((k) => vecues(k).find((t) => t.encours)).find(Boolean) || null; };
+/** La durée habituelle (médiane) de son éveil ou de son dodo dans une tranche, sur ses 7 derniers jours. Rien en dessous de 2 jours notés. */
+export function habituel(cle, q) {
+  const v = derniersJours(8, jourActuel()).map((k) => vecues(k).find((t) => t.cle === cle)).filter((t) => t && !t.encours && t[q] >= 5).map((t) => t[q]).sort((a, b) => a - b), n = v.length;
+  return n < 2 ? undefined : n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
+}
 
 /** Les tranches au choix : ses moments du jour. Deux « Nuit » deviennent « Nuit 1 » et « Nuit 2 ». */
 export function aSuivre() {

@@ -5,6 +5,7 @@ import { h, s, sonNom, jourActuel } from '../commun.js';
 import { deCle, decaleCle, journee, MIN, dateLongue, dateCourte } from '../age.js';
 import { feuille, fermer, dire } from '../feuilles.js';
 import * as A from '../agenda.js';
+import { ligneAvis } from './avis.js';
 import { colonneReelle, evolution, voirJusqua } from './reel.js';
 
 const LETTRES = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], NOMS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -82,7 +83,7 @@ export function agenda() {
     <button class="bouton bouton--doux bouton--large" data-a="agd-plus">${icone('plus')} Ajouter un créneau</button>
     <p class="petit">Prévu : ${jours ? `son rythme habituel, d’après ${jours > 1 ? `ses ${jours} derniers jours notés` : 'hier'}` : 'une heure moyenne pour son âge, en attendant quelques jours notés'}. Réel : ce que vous avez noté. Jaune : éveillée. Violet : elle dort.</p>
     ${A.parents().map((x) => [x, bilanDe(lundi, x)]).some(([, t]) => t) ? `<section class="bloc"><h2>La semaine en bref</h2><div class="carte"><dl class="brefs">${A.parents().map((x) => `<div><dt class="ag__t--${ton(x)}">${h(x)}</dt><dd>${bilanDe(lundi, x) || 'rien pour l’instant'}</dd></div>`).join('')}</dl></div></section>` : ''}
-    <div class="lignes"><button class="ligne" data-a="agd-proposer">${icone('baguette')}<span><b>Proposer ma semaine</b><small>Recalculée sur son rythme du moment</small></span>${icone('chevron', 'ico--p')}</button>
+    <div class="lignes">${ligneAvis()}<button class="ligne" data-a="agd-proposer">${icone('baguette')}<span><b>Proposer ma semaine</b><small>Recalculée sur son rythme du moment</small></span>${icone('chevron', 'ico--p')}</button>
       <button class="ligne" data-a="agd-relier">${icone('calendrier')}<span><b>Google Agenda</b><small>${relies.length ? `Relié pour ${h(relies.join(' et '))}` : 'Voir ici vos agendas, à tous les deux'}</small></span>${icone('chevron', 'ico--p')}</button></div>`;
 }
 

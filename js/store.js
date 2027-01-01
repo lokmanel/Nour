@@ -63,6 +63,8 @@ export const evenements = (type) => toutes((f) => f.id.startsWith('e-') && Numbe
 export const duFichier = (fichier) => [...fiches.values()].filter((f) => fichierDe(f.id) === fichier).sort((a, b) => (a.id < b.id ? -1 : 1));
 export const toutLeCarnet = () => [...fiches.values()];
 export const tousFichiers = () => new Set([...fiches.keys()].map(fichierDe));
+/** La date de la dernière écriture connue ici : de deux téléphones, le plus à jour est celui qui a la plus grande. */
+export const fraicheur = () => { let m = 0; for (const f of fiches.values()) if (f.u > m) m = f.u; return m; };
 export const reglage = (id, defaut) => { const f = lireFiche(id); return f ? f.v : defaut; };
 
 /* --- Écriture ------------------------------------------------------------- */
@@ -108,8 +110,8 @@ export function fusionner(fichier, distantes) {
   return { changees, enAvance };
 }
 
-/** La sauvegarde n'emporte ni la clé du partage, ni les adresses privées des agendas. */
-export const exporter = () => JSON.stringify({ app: 'petite-fee', le: new Date().toISOString(), fiches: [...fiches.values()].filter((f) => !/^agenda-(cle|lien-)/.test(f.id)) }, null, 1);
+/** La sauvegarde n'emporte ni la clé du partage, ni celle des notifications, ni les adresses privées des agendas. */
+export const exporter = () => JSON.stringify({ app: 'petite-fee', le: new Date().toISOString(), fiches: [...fiches.values()].filter((f) => !/^(agenda-(cle|lien-)|avis-(cle|service)$)/.test(f.id)) }, null, 1);
 export function importer(texte) {
   const d = JSON.parse(texte);
   if (d.app !== 'petite-fee' || !Array.isArray(d.fiches)) throw new Error('Ce fichier ne vient pas de l’app.');

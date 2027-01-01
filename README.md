@@ -32,6 +32,12 @@ Un site n'a pas le droit de lire Google Agenda directement. Un petit robot GitHu
 
 Réglage, une seule fois : dans l'app, Éveil, Agenda, « Google Agenda ». Il faut l'« adresse secrète au format iCal » de chaque agenda (visible seulement sur ordinateur), puis un secret nommé `AGENDA` dans les réglages du dépôt. Sans ce secret, le robot ne fait rien. Pour tout arrêter : supprimer le secret et la branche `agenda`, et réinitialiser l'adresse secrète dans Google.
 
+## Les notifications
+
+Deux seulement : sa **fenêtre de sommeil** (avant la fin de son temps d'éveil) et sa **fenêtre d'éveil** (avant l'heure habituelle de son réveil). Le calcul part des réveils et des dodos notés, puis de ses habitudes sur ses derniers jours (`js/avis.js`). Silence de 23 h à 7 h, sauf si on le demande.
+
+Un site fermé ne peut pas se réveiller seul. Un mini-service gratuit, dans `service/`, garde le prochain message et l'envoie à l'heure dite. [Comment l'installer](service/README.md). Sans lui, l'app marche pareil, sans notifications.
+
 ## Où vont les données
 
 Ce dépôt public ne contient que l'app, **aucune donnée**. Le carnet entier vit sur chaque téléphone. Tant que personne n'est invité, rien n'en sort.
@@ -39,6 +45,7 @@ Ce dépôt public ne contient que l'app, **aucune donnée**. Le carnet entier vi
 - Inviter crée une clé au hasard. Elle ne circule que dans le lien (ou le QR code) d'invitation : **qui a ce lien peut lire et modifier le carnet**, à n'envoyer qu'à l'autre parent.
 - Les notes sont chiffrées sur le téléphone (AES-256-GCM), puis déposées sur quatre relais publics et gratuits du réseau [Nostr](https://nostr.com). Les relais voient des paquets illisibles, leur taille, leur heure et l'adresse IP.
 - Ces relais ne garantissent rien. Un seul suffit pour que la synchro marche, et si l'un oublie, les téléphones lui renvoient ce qui manque.
+- Le mini-service des notifications, si vous l'installez, ne voit que l'heure du prochain message et un texte chiffré.
 - « Arrêter le partage » coupe un téléphone, mais ne reprend pas un lien déjà envoyé.
 - Une sauvegarde se télécharge depuis Réglages.
 - Les sites publiés sous la même adresse `github.io` partagent le stockage du navigateur : n'y publiez que du code de confiance.
@@ -87,6 +94,10 @@ TZ=Europe/Paris node tests/agenda.mjs
 
 ```bash
 TZ=Europe/Paris node tests/reel.mjs
+```
+
+```bash
+TZ=Europe/Paris node tests/avis.mjs
 ```
 
 ```bash

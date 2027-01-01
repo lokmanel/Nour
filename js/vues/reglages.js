@@ -1,6 +1,8 @@
 /* Réglages, connexion des deux téléphones, image et fée personnalisées. */
 import * as store from '../store.js';
 import * as sync from '../sync.js';
+import { etatIci } from '../avis.js';
+import { avis } from './avis.js';
 import { icone } from '../icones.js';
 import { h, profil, look, etape, reperesLait, LOOK } from '../commun.js';
 import { generate } from '../tiers/qr.js';
@@ -24,6 +26,7 @@ export function reglages(rafraichir) {
       <section class="regl"><h3>Vos deux téléphones</h3><p class="petit" data-etat>${etatSync()}</p>
         ${sync.accompagne() ? `<p>Dans ce carnet : <b>${[...new Set(sync.telephones().map((t) => t.nom))].map(h).join(', ')}</b></p>` : ''}<button class="bouton ${sync.accompagne() ? 'bouton--doux' : 'bouton--plein'} bouton--large" data-r="inviter">${icone('partage')} ${sync.accompagne() ? 'Inviter un autre téléphone' : 'Inviter l’autre parent'}</button>${sync.estConnecte() ? '<button class="lien" data-r="couper">Arrêter le partage sur ce téléphone</button>' : ''}</section>
       <section class="regl"><h3>Qui note, sur ce téléphone ?</h3><input class="saisie" name="moi" maxlength="20" value="${h(store.moi())}" aria-label="Votre nom"></section>
+      <section class="regl"><h3>Notifications</h3><p class="petit">${{ oui: 'Activées sur ce téléphone', brancher: 'Pas encore installées' }[etatIci()] || 'Pas activées sur ce téléphone'}</p><button class="bouton bouton--doux bouton--large" data-r="avis">${icone('cloche')} ${etatIci() === 'oui' ? 'Les régler' : 'Installer ou activer'}</button></section>
       <section class="regl"><h3>Elle</h3><div class="deux"><label class="champ"><span class="champ__nom">Prénom</span><input class="saisie" name="nom" maxlength="30" value="${h(p.nom)}"></label><label class="champ"><span class="champ__nom">Née le</span><input class="saisie" type="date" name="nee" value="${p.naissance}" max="${cle(new Date())}"></label></div></section>
       <section class="regl"><h3>Lait par jour</h3><p class="petit">Laissez vide pour suivre son âge (${auto[0]} à ${auto[1]} ml). Sinon, le repère de votre pédiatre.</p><div class="deux"><label class="champ"><span class="champ__nom">De (ml)</span><input class="saisie" name="mini" inputmode="numeric" value="${r?.[0] || ''}"></label><label class="champ"><span class="champ__nom">À (ml)</span><input class="saisie" name="maxi" inputmode="numeric" value="${r?.[1] || ''}"></label></div></section>
       <section class="regl"><h3>Sa journée commence à</h3>${choix('debut', [[0, 'Minuit'], [6, '6 h'], [7, '7 h'], [8, '8 h']], p.debut)}</section>
@@ -53,7 +56,7 @@ export function reglages(rafraichir) {
         const quoi = e.target.closest('[data-r]')?.dataset.r; if (!quoi) return;
         if (quoi === 'photo') { f.querySelector('[data-photo]').click(); return; }
         garder();
-        if (quoi === 'inviter') inviter(); if (quoi === 'fee') habiller();
+        if (quoi === 'inviter') inviter(); if (quoi === 'fee') habiller(); if (quoi === 'avis') avis();
         if (quoi === 'couper') { sync.deconnecter(); fermer(); dire('Partage arrêté, le carnet reste sur ce téléphone'); }
         if (quoi === 'sans-photo') { store.supprimer('photo'); fermer(); }
         if (quoi === 'exporter') telecharger(`petite-fee-${cle(new Date())}.json`, store.exporter());

@@ -18,6 +18,8 @@ import { rituels, cocher, editerRituel, editerTexte } from './vues/rituels.js';
 import { eveil, dateRdv, editerPremiere } from './vues/eveil.js';
 import * as agd from './vues/agenda.js';
 import { voirJusqua, suivre } from './vues/reel.js';
+import { avis } from './vues/avis.js';
+import { programmer, veiller } from './avis.js';
 import { surAgenda, rafraichir } from './agenda.js';
 import { reglages, inviter, etatSync, lireLocal } from './vues/reglages.js';
 import { bienvenue, installerIci, surInstallable } from './vues/bienvenue.js';
@@ -125,7 +127,7 @@ const gestes = {
   agenda: () => { agd.montrer('jour'); agd.voir(null); aller('eveil', 'agenda'); rafraichir(); }, 'agd-jour': (k) => { agd.voir(k); rendre(); }, 'agd-plus': () => agd.editer(), 'agd-proposer': () => agd.proposer(), 'agd-relier': () => agd.relier(),
   'agd-moment': (i) => agd.moment(+i), 'agd-mode': (m) => { agd.montrer(m); rendre(); }, 'agd-evo': (k) => { voirJusqua(k); rendre(); }, 'agd-suivre': (i) => { suivre(+i); rendre(); },
   'agd-ouvrir': (k) => { agd.montrer('jour'); agd.voir(k); rendre(true); scrollTo(0, 0); }, 'agd-reel': (k, ...id) => { const j = journeeEnTranches(k), l = j.lignes.find((x) => x.id === id.join(':')); if (l) ouvrirTranche(l, j); },
-  evolution: () => { agd.montrer('evo'); aller('eveil', 'agenda'); }, agd: (k, ...id) => agd.detail(k, id.join(':'), { rdv: dateRdv }),
+  avis: () => avis(), evolution: () => { agd.montrer('evo'); aller('eveil', 'agenda'); }, agd: (k, ...id) => agd.detail(k, id.join(':'), { rdv: dateRdv }),
   'rdv-date': dateRdv,
   'rdv-fait': (id) => { const f = store.lireFiche(`rdv-${id}`) || {}; if (!f.fait) paillettesSur(cible, 18); store.poser(`rdv-${id}`, { quand: f.quand, fait: f.fait ? undefined : 1 }); },
   premiere: (id) => editerPremiere(id, (nom) => transformation({ look: look(), titre: h(nom), texte: 'Un souvenir de plus dans ses étoiles.' })),
@@ -162,6 +164,7 @@ const vuMaintenant = () => { try { localStorage.setItem('pf-vu', Date.now()); } 
 let premiereSynchro = true;
 store.sur(({ local, fiches }) => {
   rendre();
+  if (local || sync.statut.mode === 'ok') programmer(local ? 250 : 2000); // la prochaine notification suit la dernière note
   if (local) return;
   const arrive = fiches.find((f) => f.id.startsWith('tel-') && !f.x && f.nom && f.nom !== store.moi() && Date.now() - f.u < 120000);
   if (arrive && !feuilleOuverte()) dire(`${arrive.nom} a rejoint le carnet`);
@@ -174,7 +177,7 @@ store.sur(({ local, fiches }) => {
   dire(`${f.par} : ${TYPES[f.k].nom.toLowerCase()}${d ? `, ${d}` : ''}`);
   envol(-20, innerHeight * 0.4, innerWidth / 2, innerHeight - 130, ['#8ee6f5', '#ffffff', '#c9a4ff']);
 });
-sync.surStatut((x) => { etatDuLien(); if (x.mode === 'ok') setTimeout(() => { premiereSynchro = false; if (!ui.neuf.length) vuMaintenant(); }, 0); });
+sync.surStatut((x) => { etatDuLien(); if (x.mode === 'ok') veiller(); if (x.mode === 'ok') setTimeout(() => { premiereSynchro = false; if (!ui.neuf.length) vuMaintenant(); }, 0); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!ui.neuf.length) vuMaintenant(); } else { premiereSynchro = true; rendre(); rafraichir(); } });
 
 /* --- Nouvelle étape : la grande transformation, une fois par téléphone -------------- */
@@ -203,6 +206,8 @@ async function demarrer() {
   if (!store.reglage('profil') || !store.moi() || (invite && sync.codeActuel() !== invite)) bienvenue($('#bienvenue'), () => ouvrir(true));
   else { if (invite) history.replaceState(null, '', location.pathname); ouvrir(); }
   surAgenda(() => rendre()); rafraichir();
+  if (!sync.estConnecte()) veiller();
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.avis === 'essai') dire('Notification bien reçue'); });
   setInterval(() => { if (document.hidden) return; rafraichir(); if (!feuilleOuverte()) rendre(); }, 15000);
   let jour = cle(new Date());
   setInterval(() => { const j = cle(new Date()); if (j !== jour && store.reglage('profil') && joursEntre(jour, j) > 0) { jour = j; fete(); } }, 60000);
