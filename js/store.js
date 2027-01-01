@@ -108,7 +108,8 @@ export function fusionner(fichier, distantes) {
   return { changees, enAvance };
 }
 
-export const exporter = () => JSON.stringify({ app: 'petite-fee', le: new Date().toISOString(), fiches: [...fiches.values()] }, null, 1);
+/** La sauvegarde n'emporte ni la clé du partage, ni les adresses privées des agendas. */
+export const exporter = () => JSON.stringify({ app: 'petite-fee', le: new Date().toISOString(), fiches: [...fiches.values()].filter((f) => !/^agenda-(cle|lien-)/.test(f.id)) }, null, 1);
 export function importer(texte) {
   const d = JSON.parse(texte);
   if (d.app !== 'petite-fee' || !Array.isArray(d.fiches)) throw new Error('Ce fichier ne vient pas de l’app.');

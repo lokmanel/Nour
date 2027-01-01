@@ -16,6 +16,20 @@ Chrono oublié ? En notant un dodo, on met l'heure du début et « Elle dort enc
 
 Un réveil noté par erreur se rattrape sans limite de temps : « Elle dort encore », sur l'accueil ou en touchant le dodo, efface le réveil et le chrono continue depuis le vrai début.
 
+## L'agenda
+
+Dans Éveil, l'agenda pose la journée de chaque parent à côté de celle de bébé. Ses tranches y sont à leur heure habituelle (médiane des 7 derniers jours notés, ou une heure moyenne pour son âge au début). C'est le seul endroit de l'app où une heure habituelle s'affiche.
+
+- On y ajoute un créneau (sport, travail, temps pour soi…) en touchant une tranche ou en donnant une heure, chaque semaine ou une seule fois.
+- « Proposer ma semaine » range le sport et le travail dans ses dodos, et garde une heure par jour pour l'autre parent. Rien n'est enregistré avant validation.
+- « Mettre dans Google Agenda » ouvre Google avec le créneau rempli. Une fois relu par le robot, ce créneau vit dans Google et l'app lâche sa copie.
+
+### Relier Google Agenda
+
+Un site n'a pas le droit de lire Google Agenda directement. Un petit robot GitHub le fait (`.github/workflows/agenda.yml`, toutes les demi-heures environ) : il lit l'adresse iCal privée de chaque agenda, garde 6 semaines, chiffre le tout (AES-256-GCM) et le dépose sur la branche `agenda`. La clé est créée par l'app et ne quitte pas vos téléphones et le secret GitHub. Le journal du robot, public, ne contient ni adresse, ni nom, ni titre.
+
+Réglage, une seule fois : dans l'app, Éveil, Agenda, « Google Agenda ». Il faut l'« adresse secrète au format iCal » de chaque agenda (visible seulement sur ordinateur), puis un secret nommé `AGENDA` dans les réglages du dépôt. Sans ce secret, le robot ne fait rien. Pour tout arrêter : supprimer le secret et la branche `agenda`, et réinitialiser l'adresse secrète dans Google.
+
 ## Où vont les données
 
 Ce dépôt public ne contient que l'app, **aucune donnée**. Le carnet entier vit sur chaque téléphone. Tant que personne n'est invité, rien n'en sort.
@@ -42,6 +56,8 @@ L'app est en ligne : https://lokmanel.github.io/Nour/
 | un conseil, un repère, un vaccin, une étape | `js/contenu.js` |
 | la façon de découper la journée | `js/tranches.js` |
 | l'allure d'une tranche et la baguette | `js/vues/tranche.js` |
+| l'agenda : calculs et liens Google | `js/agenda.js`, `js/ics.js` |
+| l'agenda : l'écran | `js/vues/agenda.js` |
 | une fée, une coiffure, des ailes | `js/fees.js` |
 | les couleurs, la mise en page | `css/app.css` |
 | les animations | `css/fees.css`, `js/magie.js` |
@@ -60,6 +76,10 @@ TZ=Europe/Paris node tests/ages.mjs
 
 ```bash
 TZ=Europe/Paris node tests/tranches.mjs
+```
+
+```bash
+TZ=Europe/Paris node tests/agenda.mjs
 ```
 
 ```bash

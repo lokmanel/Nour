@@ -1,4 +1,4 @@
-/* Éveil : les conseils de son âge, la santé, les premières fois. */
+/* Éveil : l'agenda des parents, les conseils de son âge, la santé, les premières fois. */
 import * as store from '../store.js';
 import { icone } from '../icones.js';
 import { h, s, nb, ageActuel, etape, profil } from '../commun.js';
@@ -7,6 +7,7 @@ import { ajoutMois, cle, dateCourte, dateLongue, deCle, joursEntre, age, HEURE }
 import { feuille, fermer, dire } from '../feuilles.js';
 import { fee } from '../fees.js';
 import { look } from '../commun.js';
+import { agenda } from './agenda.js';
 
 const li = (l) => l.map((x) => `<li>${x}</li>`).join('');
 const plage = (e) => (e.a > 36 ? 'dès 2 ans' : e.de >= 24 ? '2 ans' : e.de === 0 ? '0–1 mois' : `${e.de}–${e.a} mois`);
@@ -66,8 +67,8 @@ function premieres() {
 }
 
 export function eveil(ui) {
-  const p = ui.partie || 'age';
-  return `<div class="choix choix--3" role="group" aria-label="Que voir ?">${[['age', 'Son âge'], ['sante', 'Santé'], ['premieres', 'Premières fois']].map(([k, t]) => `<button data-a="partie:${k}" aria-pressed="${k === p}">${t}</button>`).join('')}</div>${p === 'age' ? sonAge(ui) : p === 'sante' ? sante() : premieres()}`;
+  const p = ui.partie || 'agenda';
+  return `<div class="choix choix--4" role="group" aria-label="Que voir ?">${[['agenda', 'Agenda'], ['age', 'Son âge'], ['sante', 'Santé'], ['premieres', 'Premières fois']].map(([k, t]) => `<button data-a="partie:${k}" aria-pressed="${k === p}">${t}</button>`).join('')}</div>${p === 'agenda' ? agenda() : p === 'age' ? sonAge(ui) : p === 'sante' ? sante() : premieres()}`;
 }
 
 export function dateRdv(id) {

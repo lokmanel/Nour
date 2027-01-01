@@ -7,6 +7,7 @@ import { hm, duree, MIN, HEURE, dateLongue, decaleCle, deCle } from '../age.js';
 import { journeeEnTranches, court } from '../tranches.js';
 import { rituelDuMoment, avancement } from './rituels.js';
 import { peutInstaller } from './bienvenue.js';
+import { agendaDuJour } from './agenda.js';
 import { ligneHtml, nomCouche, nomRepas } from './tranche.js';
 
 const depuis = (ms) => (ms < MIN ? 'un instant' : duree(ms));
@@ -98,6 +99,7 @@ export function accueil(ui) {
   if (!j.auj) return saJournee(j);
   return `${maintenant(j, trancheVive(j), suivi())}
     ${nouveautes(ui)}
+    ${agendaDuJour()}
     ${installation()}${invitation()}
     ${saJournee(j)}
     ${rituel()}`;

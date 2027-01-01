@@ -1,0 +1,39 @@
+# Lit les agendas des parents, les chiffre, et dépose le résultat sur la branche `agenda`.
+# Ne fait rien tant que le secret AGENDA n'existe pas. Voir outils/agenda.mjs.
+name: Agenda
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency: agenda
+jobs:
+  agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire et chiffrer
+        env:
+          AGENDA: ${{ secrets.AGENDA }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/neuf"
+          if git fetch -q --depth 1 origin agenda 2>/dev/null; then git show FETCH_HEAD:agenda.json > "$RUNNER_TEMP/avant.json" || true; fi
+          node outils/agenda.mjs "$RUNNER_TEMP/avant.json" "$RUNNER_TEMP/neuf/agenda.json"
+      - name: Déposer
+        env:
+          JETON: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/neuf"
+          [ -f agenda.json ] || exit 0
+          git init -q -b agenda
+          git add agenda.json
+          git -c user.name='Petite Fée' -c user.email='robot@users.noreply.github.com' commit -qm 'Agenda chiffré'
+          git push -q -f "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}.git" agenda
+      - name: Rester éveillé (GitHub endort un robot après 60 jours sans changement)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/agenda.yml/enable" --silent || true

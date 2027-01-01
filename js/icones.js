@@ -26,6 +26,10 @@ const D = {
   crayon: `<path d="M6 26l1.500-6L21 6.500l4.500 4.500L12 24.500z" ${L}/>`, poubelle: `<path d="M6 9h20M12 9V6h8v3M8.500 9l1.200 17.500h12.600L23.500 9M13.500 14v8M18.500 14v8" ${L}/>`,
   tel: `<path d="M11.500 5H7.200A2.200 2.200 0 0 0 5 7.300C5.500 18 14 26.500 24.700 27a2.200 2.200 0 0 0 2.300-2.200v-4.300l-6-2-2.200 2.800a17 17 0 0 1-8.100-8.100L13.500 11z" ${L}/>`,
   alerte: `<path d="M16 5l12 21.500H4z" ${L}/><path d="M16 13v6M16 22.800v.1" ${L} stroke-width="3"/>`,
+  sport: `<path d="M9 16h14" fill="none" ${T} stroke-width="3"/><rect x="5.500" y="8.500" width="5" height="15" rx="2" fill="#8ee6f5" ${T}/><rect x="21.500" y="8.500" width="5" height="15" rx="2" fill="#8ee6f5" ${T}/><path d="M2.500 13v6M29.500 13v6" fill="none" ${T} stroke-width="2.600"/>`,
+  travail: `<rect x="6.500" y="6.500" width="19" height="13.500" rx="2" fill="#fff4c2" ${T}/><path d="M3 24.500h26l-1.300 2a1.500 1.500 0 0 1-1.300.8H5.600a1.500 1.500 0 0 1-1.300-.8z" fill="#c9a4ff" ${T}/><path d="M11 11.500h7M11 15h4.500" fill="none" ${T} stroke-width="1.800"/>`,
+  coeur: `<path d="M16 27C9 22 4.500 17.800 4.500 12.300 4.500 8.800 7.200 6.300 10.300 6.300c2.400 0 4.500 1.300 5.700 3.600 1.200-2.300 3.300-3.600 5.700-3.600 3.100 0 5.800 2.500 5.800 6C27.500 17.800 23 22 16 27z" fill="#ff8fd0" ${T}/>`,
+  calendrier: `<rect x="4.500" y="6.500" width="23" height="21" rx="4" fill="var(--carte)" ${T}/><path d="M4.500 13.500V10.500a4 4 0 0 1 4-4h15a4 4 0 0 1 4 4v3z" fill="#ff8fd0" ${T}/><path d="M10.500 3.500v5M21.500 3.500v5" fill="none" ${T} stroke-width="2.600"/><path d="M10.500 18.500h.1M16 18.500h.1M21.500 18.500h.1M10.500 23h.1M16 23h.1" ${T} stroke-width="3"/>`,
   etoile: `<path d="${E}" fill="#ffd23f" ${T}/>`,
 };
 export const icone = (nom, classe = '') => `<svg class="ico ${classe}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${D[nom] || D.etoile}</svg>`;

@@ -16,6 +16,8 @@ import { ouvrirTranche, ouvrirEveil, noterDans, baguette } from './vues/tranche.
 import { journeeEnTranches, trancheDe } from './tranches.js';
 import { rituels, cocher, editerRituel, editerTexte } from './vues/rituels.js';
 import { eveil, dateRdv, editerPremiere } from './vues/eveil.js';
+import * as agd from './vues/agenda.js';
+import { surAgenda, rafraichir } from './agenda.js';
 import { reglages, inviter, etatSync, lireLocal } from './vues/reglages.js';
 import { bienvenue, installerIci, surInstallable } from './vues/bienvenue.js';
 
@@ -94,7 +96,7 @@ function rendre(entree) {
 function aller(vue, detail) {
   const change = ui.vue !== vue;
   if (vue === 'accueil') ui.jour = null;
-  if (vue === 'eveil') { if (detail) ui.partie = detail; if (change) ui.etape = undefined; }
+  if (vue === 'eveil') { if (change) agd.voir(null); if (detail) ui.partie = detail; if (change) ui.etape = undefined; }
   if (vue === 'rituels') ui.rituel = detail || (change ? undefined : ui.rituel);
   ui.vue = vue;
   document.body.dataset.vue = vue;
@@ -119,6 +121,8 @@ const gestes = {
   graph: (c, k) => { ui.graph[c] = k; rendre(); }, rituel: (k) => { ui.rituel = k; rendre(true); },
   cocher: (q, i) => { const r = cible.getBoundingClientRect(), fini = cocher(q, +i); paillettes(r.left + 26, r.top + r.height / 2, 12, { vitesse: 120 }); if (fini) transformation({ look: look(), titre: { matin: 'Bonjour, petite fée', soir: 'Rituel accompli' }[q], texte: { matin: 'La journée peut commencer.', soir: 'Chut… elle s’endort dans sa poussière d’étoiles.' }[q] }); },
   'editer-rituel': editerRituel, texte: editerTexte, partie: (k) => { ui.partie = k; rendre(true); }, etape: (d) => { ui.etape = +d; rendre(); },
+  agenda: () => { agd.voir(null); aller('eveil', 'agenda'); rafraichir(); }, 'agd-jour': (k) => { agd.voir(k); rendre(); }, 'agd-plus': () => agd.editer(), 'agd-proposer': () => agd.proposer(), 'agd-relier': () => agd.relier(),
+  'agd-moment': (i) => agd.moment(+i), agd: (k, ...id) => agd.detail(k, id.join(':'), { rdv: dateRdv }),
   'rdv-date': dateRdv,
   'rdv-fait': (id) => { const f = store.lireFiche(`rdv-${id}`) || {}; if (!f.fait) paillettesSur(cible, 18); store.poser(`rdv-${id}`, { quand: f.quand, fait: f.fait ? undefined : 1 }); },
   premiere: (id) => editerPremiere(id, (nom) => transformation({ look: look(), titre: h(nom), texte: 'Un souvenir de plus dans ses étoiles.' })),
@@ -168,7 +172,7 @@ store.sur(({ local, fiches }) => {
   envol(-20, innerHeight * 0.4, innerWidth / 2, innerHeight - 130, ['#8ee6f5', '#ffffff', '#c9a4ff']);
 });
 sync.surStatut((x) => { etatDuLien(); if (x.mode === 'ok') setTimeout(() => { premiereSynchro = false; if (!ui.neuf.length) vuMaintenant(); }, 0); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!ui.neuf.length) vuMaintenant(); } else { premiereSynchro = true; rendre(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!ui.neuf.length) vuMaintenant(); } else { premiereSynchro = true; rendre(); rafraichir(); } });
 
 /* --- Nouvelle étape : la grande transformation, une fois par téléphone -------------- */
 function fete() {
@@ -195,7 +199,8 @@ async function demarrer() {
   const invite = sync.lireCode(location.hash);
   if (!store.reglage('profil') || !store.moi() || (invite && sync.codeActuel() !== invite)) bienvenue($('#bienvenue'), () => ouvrir(true));
   else { if (invite) history.replaceState(null, '', location.pathname); ouvrir(); }
-  setInterval(() => { if (!document.hidden && !feuilleOuverte()) rendre(); }, 15000);
+  surAgenda(() => rendre()); rafraichir();
+  setInterval(() => { if (document.hidden) return; rafraichir(); if (!feuilleOuverte()) rendre(); }, 15000);
   let jour = cle(new Date());
   setInterval(() => { const j = cle(new Date()); if (j !== jour && store.reglage('profil') && joursEntre(jour, j) > 0) { jour = j; fete(); } }, 60000);
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
