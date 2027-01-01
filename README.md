@@ -18,7 +18,7 @@ Un réveil noté par erreur se rattrape sans limite de temps : « Elle dort enco
 
 ## L'agenda
 
-Dans Éveil, l'agenda pose la journée de chaque parent à côté de celle de bébé. Ses tranches y sont à leur heure habituelle (médiane des 7 derniers jours notés, ou une heure moyenne pour son âge au début). C'est le seul endroit de l'app où une heure habituelle s'affiche.
+Dans Éveil, l'agenda pose la journée de chaque parent à côté de celle de bébé. Ses tranches y sont à leur heure habituelle (médiane des 7 derniers jours notés, ou une heure moyenne pour son âge au début). C'est le seul endroit de l'app où une heure habituelle s'affiche. Une page va de 7 h à 7 h, nuit comprise, comme la journée de l'accueil.
 
 - On y ajoute un créneau (sport, travail, temps pour soi…) en touchant une tranche ou en donnant une heure, chaque semaine ou une seule fois.
 - « Proposer ma semaine » range le sport et le travail dans ses dodos, et garde une heure par jour pour l'autre parent. Rien n'est enregistré avant validation.

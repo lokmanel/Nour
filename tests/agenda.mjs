@@ -50,13 +50,21 @@ h0 = A.habitudes(); assert.equal(h0.jours, 5); assert.deepEqual(h0.moments[1], {
 const lignes = A.morceaux(h0.moments); assert.equal(lignes.reduce((m, x) => m + x.a - x.de, 0), 1440); assert.match(A.ouCa(725, 830, h0.moments), /^Pendant son dodo \(Fin de matinée\)$/);
 console.log('ok  ses habitudes : apprises sur ses derniers jours, 24 h pleines');
 
+/* --- Une journée va de 7 h à 7 h --- */
+store.poser('agd-nuit', { quoi: 'autre', qui: 'Papa', nom: 'Avion', le: '2027-01-02', de: 180, a: 240 }); store.poser('agd-tot', { quoi: 'sport', qui: 'Maman', le: '2027-01-02', de: 390, a: 480 });
+const ven = A.pageDu('2027-01-01').items, sam = A.pageDu('2027-01-02').items;
+assert.deepEqual(ven.map((x) => [x.cle, x.k, x.de, x.a]), [['agd-nuit', '2027-01-02', 1620, 1680], ['agd-tot', '2027-01-02', 1830, 1860]]); // la nuit de vendredi à samedi est à vendredi
+assert.deepEqual(sam.map((x) => [x.cle, x.de, x.a, x.debut, x.suite]), [['agd-tot', 420, 480, 390, true]]); assert.equal(A.semaine('2026-12-28', 'Maman').sport.fois, 1); assert.equal(A.semaine('2026-12-28', 'Maman').sport.min, 90);
+assert.equal(A.morceaux(h0.moments, 420).reduce((m, x) => m + x.a - x.de, 0), 1440); assert.ok(A.morceaux(h0.moments, 420).every((x) => x.de >= 420 && x.a <= 1860));
+store.supprimer('agd-nuit'); store.supprimer('agd-tot'); console.log('ok  une journée va de 7 h à 7 h, la nuit reste avec son jour');
+
 /* --- La proposition tient debout, quel que soit le rythme --- */
 let g = 7; const hasard = (a, b) => { g = (g * 1103515245 + 12345) % 2147483648; return a + (g / 2147483648) * (b - a); }, a5 = (x) => Math.round(x / 5) * 5; let heures = 0, but = 0;
 for (let i = 0; i < 4000; i++) {
   const m = [], nb = Math.floor(hasard(4, 9)); let t = a5(hasard(360, 620)); const t1 = t;
   for (let k = 0; k < nb; k++) { const pas = a5((1440 / nb) * hasard(0.7, 1.3)), de = t; t = k === nb - 1 ? t1 + 1440 : Math.min(t + Math.max(pas, 40), t1 + 1440 - (nb - k - 1) * 40); m.push({ i: k, nom: `T${k}`, de, dodo: Math.min(de + a5(hasard(15, 110)), t - 10), fin: t }); }
   const v = { qui: 'Papa', sport: [0, 60, 90, 120][i % 4], quand: ['tot', 'sieste', 'soir'][i % 3], heures: [0, 10, 20, 30, 35][i % 5], jours: [1, 2, 3, 4, 5] }, l = A.proposer(m, v), total = l.filter((x) => x.quoi === 'travail').reduce((y, x) => y + x.a - x.de, 0), mot = JSON.stringify({ m, v, l });
-  assert.ok(l.every((x) => x.de >= 300 && x.a <= 1440 && x.a - x.de >= 40), mot);
+  assert.ok(l.every((x) => x.de >= 420 && x.a <= 1440 && x.a - x.de >= 40), mot);
   for (const x of l) for (const y of l) if (x !== y) assert.ok(x.a <= y.de || y.a <= x.de, `deux créneaux en même temps : ${mot}`);
   assert.equal(l.filter((x) => x.quoi === 'sport').length, v.sport ? 1 : 0, mot); assert.ok(l.every((x) => x.quoi !== 'sport' || x.a - x.de === v.sport)); assert.ok(total <= (v.heures * 60) / 5 + 30, mot); // un créneau de moins de 45 min ne sert à rien : on dépasse un peu plutôt que de le couper
   if (v.heures === 20) { heures += total; but += 240; }

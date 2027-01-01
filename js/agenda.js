@@ -6,7 +6,8 @@
    4. Google Agenda : des liens pour y ajouter un créneau ou l'ouvrir, et la lecture de ce que dépose le robot.
 
    Ces heures n'existent qu'ici. L'accueil, lui, ne montre toujours que ce qui s'est passé.
-   Les heures d'une journée se comptent en minutes depuis minuit.
+   Les heures d'une journée se comptent en minutes depuis minuit. Comme partout dans l'app, une journée va de 7 h à 7 h
+   (réglage `debut`) : 2 h du matin, dans la nuit de vendredi à samedi, c'est 26 h le vendredi. Voir pageDu().
    ========================================================================== */
 import * as store from './store.js';
 import { profil, jourActuel, derniersJours } from './commun.js';
@@ -23,6 +24,8 @@ export const QUOI = {
   autre: { nom: 'Autre', ico: 'etoile', dure: 60 },
 };
 const PLEIN = 1440, ENSEMBLE = 'deux';
+/** L'heure où une journée commence, en minutes. */
+export const aube = () => (profil().debut ?? 7) * 60;
 export const jourSemaine = (k) => ((deCle(k).getDay() + 6) % 7) + 1; // lundi = 1
 export const lundiDe = (k) => decaleCle(k, 1 - jourSemaine(k));
 export const ecrit = (m) => `${deux(Math.floor((m % PLEIN) / 60))}:${deux(m % 60)}`;
@@ -73,8 +76,6 @@ export function morceaux(moments, zero = 0) {
   for (const x of moments) { poser(x, 'eveil', x.de, x.dodo); poser(x, 'dodo', x.dodo, x.fin); }
   return r.sort((a, b) => a.de - b.de);
 }
-/** L'heure où commence une page : celle de son dernier biberon de la nuit, pour que la journée se lise du lever au coucher. */
-export const debutPage = (moments) => { const l = moments.map((x) => x.de % PLEIN).filter((x) => x >= 180 && x <= 420); return l.length ? Math.floor(Math.min(Math.max(...l.filter((x) => x < 390), 0) || Math.min(...l), 360) / 60) * 60 : 300; };
 const commun = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
 /** Où tombe un créneau dans sa journée, en une phrase. */
 export function ouCa(de, a, moments) {
@@ -112,6 +113,14 @@ export function duJour(k) {
   for (const r of RDV) { const f = store.lireFiche(`rdv-${r.id}`); if (f?.quand?.slice(0, 10) === k && f.quand.length > 10) { const de = lu(f.quand.slice(11, 16)); items.push({ cle: `rdv-${r.id}`, qui: ENSEMBLE, quoi: 'rdv', nom: r.titre, mot: '', source: 'sante', de, a: Math.min(PLEIN, de + 45) }); } }
   return { entiers, items: items.sort((a, b) => a.de - b.de || b.a - a.a) };
 }
+/** La journée k telle qu'on la vit, de 7 h à 7 h : la nuit qui suit vient du lendemain. `k` d'un item : son jour au calendrier. `suite` : commencé avant 7 h. */
+export function pageDu(k) {
+  const z = aube(), dem = decaleCle(k, 1), { items, entiers } = duJour(k);
+  return { entiers, items: [
+    ...items.filter((x) => x.a > z).map((x) => ({ ...x, k, debut: x.de, suite: x.de < z, de: Math.max(x.de, z) })),
+    ...duJour(dem).items.filter((x) => x.de < z).map((x) => ({ ...x, k: dem, debut: x.de, de: x.de + PLEIN, a: Math.min(x.a, z) + PLEIN })),
+  ] };
+}
 export const aLui = (x, qui) => x.qui === qui || x.qui === ENSEMBLE;
 /** Les moments où les deux parents sont pris chacun de leur côté. */
 export function tousPris(items) {
@@ -123,25 +132,25 @@ export function tousPris(items) {
 /** Le total de la semaine d'un parent : { sport: { fois, min }, … } */
 export function semaine(lundi, qui) {
   const r = {};
-  for (let i = 0; i < 7; i++) for (const x of duJour(decaleCle(lundi, i)).items) if (aLui(x, qui)) { const c = (r[x.quoi] ||= { fois: 0, min: 0 }); c.fois++; c.min += x.a - x.de; }
+  for (let i = 0; i < 7; i++) for (const x of pageDu(decaleCle(lundi, i)).items) if (aLui(x, qui)) { const c = (r[x.quoi] ||= { fois: 0, min: 0 }); if (!x.suite) c.fois++; c.min += x.a - x.de; }
   return r;
 }
 
 /* --- 3. Une semaine qui suit ses dodos ------------------------------------------------- */
 const haut5 = (m) => Math.ceil(m / 5) * 5, bas5 = (m) => Math.floor(m / 5) * 5;
-const TOT = 6 * 60 + 30, SOIR = 18 * 60 + 45;
+const SOIR = 18 * 60 + 45;
 /** voulu : { qui, sport (minutes porte à porte, 0 = aucun), quand: 'tot' | 'sieste' | 'soir', heures (travail par semaine), jours }. Rend les créneaux proposés, sans rien enregistrer. */
 export function proposer(moments, voulu) {
-  const { qui, sport, quand = 'tot', heures, jours } = voulu, autre = lAutre(qui), tous = [1, 2, 3, 4, 5, 6, 7], r = [];
+  const { qui, sport, quand = 'tot', heures, jours } = voulu, TOT = aube(), autre = lAutre(qui), tous = [1, 2, 3, 4, 5, 6, 7], r = [];
   const l = morceaux(moments), dodos = l.filter((x) => x.sorte === 'dodo'), eveils = l.filter((x) => x.sorte === 'eveil'), reveil = moments[0].de % PLEIN;
   // Le sport : il lui faut un seul dodo assez long, sinon l'autre parent prend le relais.
   let s = null;
   if (sport) {
     const loge = (x, tot) => { const de = haut5(Math.max(x.de + 10, tot)); return x.a - 5 - de >= sport ? { de, fin: x.a - 5 } : null; };
     if (quand === 'tot') {
-      const x = dodos.filter((d) => d.a <= reveil + 5 && d.a > TOT).map((d) => loge(d, 6 * 60)).filter(Boolean).at(-1), fin = x ? Math.min(x.fin, Math.max(7 * 60, x.de) + sport) : Math.max(reveil - 5, 7 * 60 + sport);
-      s = { de: bas5(fin - sport), a: bas5(fin - sport) + sport };
-    } else if (quand === 'sieste') { const x = dodos.filter((d) => d.de >= reveil && d.de < SOIR).map((d) => loge(d, 0)).find(Boolean), de = x?.de ?? haut5(moments[0].dodo % PLEIN); s = { de, a: de + sport }; } else {
+      const x = dodos.filter((d) => d.a <= reveil + 5 && d.a > TOT).map((d) => loge(d, TOT)).filter(Boolean).at(-1), de = x?.de ?? TOT; // dès le début de la journée, même si elle se réveille en route
+      s = { de, a: de + sport };
+    } else if (quand === 'sieste') { const x = dodos.filter((d) => d.de >= reveil && d.de < SOIR).map((d) => loge(d, TOT)).find(Boolean), de = x?.de ?? Math.max(TOT, haut5(moments[0].dodo % PLEIN)); s = { de, a: de + sport }; } else {
       const x = dodos.filter((d) => d.de >= 16 * 60 && d.de < 20 * 60).map((d) => loge(d, 17 * 60)).find(Boolean), de = x?.de ?? 18 * 60; s = { de, a: de + sport };
     }
     r.push({ quoi: 'sport', qui, de: s.de, a: s.a, jours: tous });
@@ -156,8 +165,8 @@ export function proposer(moments, voulu) {
     const libre = (de, a) => !(s && commun(de, a, s.de - 15, s.a + 30)) && !t.some((x) => commun(de, a, x.de, x.a));
     const pousser = (x, sens, borne) => { while (but - n >= 20) { const de = sens > 0 ? x.a : x.de - 5, a = de + 5; if (sens > 0 ? a > borne : de < borne) break; if (!libre(de, a)) break; if (sens > 0) x.a = a; else x.de = de; n += 5; } };
     const jourJ = () => t.filter((x) => x.de >= reveil);
-    if (but - n >= 20 && !jourJ().length) { const de = haut5(reveil + 60); if (libre(de, de + 45)) { t.push({ de, a: de + 45 }); n += 45; } }
-    if (jourJ().length) { pousser(jourJ().at(-1), 1, 18 * 60 + 15); pousser(jourJ()[0], -1, reveil + 45); pousser(jourJ()[0], 1, 18 * 60 + 15); }
+    if (but - n >= 20 && !jourJ().length) { const de = Math.max(TOT, haut5(reveil + 60)); if (libre(de, de + 45)) { t.push({ de, a: de + 45 }); n += 45; } }
+    if (jourJ().length) { pousser(jourJ().at(-1), 1, 18 * 60 + 15); pousser(jourJ()[0], -1, Math.max(TOT, reveil + 45)); pousser(jourJ()[0], 1, 18 * 60 + 15); }
     t = t.sort((x, y) => x.de - y.de).reduce((m, x) => { const d = m.at(-1); if (d && x.de - d.a < 10) d.a = Math.max(d.a, x.a); else m.push({ ...x }); return m; }, []);
     const fond = Math.max(...t.map((x) => x.a - x.de)), i0 = t.findIndex((x) => x.a - x.de === fond); // le plus long pour ce qui demande de la tête
     t.forEach((x, i) => r.push({ quoi: 'travail', qui, nom: t.length > 1 ? (i === i0 ? 'Travail de fond' : 'Clients et admin') : undefined, de: x.de, a: x.a, jours: [...jours] }));
