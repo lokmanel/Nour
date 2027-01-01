@@ -5,6 +5,7 @@ import { h, s, sonNom, jourActuel } from '../commun.js';
 import { deCle, decaleCle, journee, MIN, dateLongue, dateCourte } from '../age.js';
 import { feuille, fermer, dire } from '../feuilles.js';
 import * as A from '../agenda.js';
+import { colonneReelle, evolution, voirJusqua } from './reel.js';
 
 const LETTRES = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], NOMS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const maj = (t) => t.replace(/^./, (c) => c.toUpperCase());
@@ -15,6 +16,8 @@ const pour = (qui) => (qui === 'deux' ? 'Vous deux' : qui);
 let jour = null; // le jour affiché
 export const jourVu = () => jour || jourActuel();
 export const voir = (k) => { jour = k; };
+let mode = 'jour'; // la page du jour, ou son évolution
+export const montrer = (m) => { mode = m; if (m === 'evo') voirJusqua(null); };
 
 /* --- La page du jour --------------------------------------------------------------- */
 const PLEIN = 1440;
@@ -42,44 +45,44 @@ function bloc(x) {
   const px = y(x.a) - y(x.de), taille = px < 31 ? 'petit' : px < 45 ? 'moyen' : 'grand';
   return `<button class="ag__b ag__b--${ton(x.qui)} ag__b--${taille}" style="${place(x)};left:${(x.c * 100) / x.n}%;width:calc(${100 / x.n}% - 2px)" data-a="agd:${x.k}:${h(x.cle)}" aria-label="${h(pour(x.qui))} : ${h(x.nom)}, ${A.heure(x.debut)} – ${A.heure(x.a)}">${taille === 'grand' && x.n === 1 && px > (x.nom.length < 12 ? 62 : 84) ? ico(x) : ''}<b>${h(x.nom)}</b>${taille !== 'petit' ? `<small>${A.heure(x.debut)}</small>` : ''}</button>`;
 }
-/** Ses tranches. La nuit qui déborde sur le matin est là deux fois : sa fin en haut de la page, son début en bas. */
+/** Ses tranches prévues. La nuit qui déborde sur le matin est là deux fois : sa fin en haut de la page, son début en bas. */
 function bebe(moments) {
   const l = A.morceaux(moments, zero);
   return moments.flatMap((m) => [true, false].map((suite) => {
     const p = l.filter((x) => x.i === m.i && x.suite === suite); if (!p.length) return '';
     const de = p[0].de, a = p.at(-1).a, coupe = y(p.find((x) => x.sorte === 'dodo')?.de ?? a) - y(de), fin = y(a) - y(de) - 2;
-    return `<button class="ag__n${suite ? ' ag__n--suite' : ''}" style="top:${y(de)}px;height:${fin}px;--c:${coupe}px" data-a="agd-moment:${m.i}" aria-label="${h(m.nom)}, d’habitude à ${A.heure(m.de)}">${fin < 16 ? '' : `<b>${h(m.nom)}${fin < 31 && !suite ? ` <span>${A.heure(m.de)}</span>` : ''}</b>`}${fin < 31 ? '' : `<small>${suite ? `jusqu’à ${A.heure(a)}` : A.heure(m.de)}</small>`}</button>`;
+    return `<button class="ag__n${suite ? ' ag__n--suite' : ''}" style="top:${y(de)}px;height:${fin}px;--c:${coupe}px" data-a="agd-moment:${m.i}" aria-label="${h(m.nom)}, prévu vers ${A.heure(m.de)}">${fin < 16 ? '' : `<b>${h(m.nom)}${fin < 31 && !suite ? ` <span>${A.heure(m.de)}</span>` : ''}</b>`}${fin < 31 ? '' : `<small>${suite ? `jusqu’à ${A.heure(a)}` : A.heure(m.de)}</small>`}</button>`;
   })).join('');
 }
 function page(k, moments, items) {
   const [p, q] = A.parents(), la = (Date.now() - new Date(deCle(k).setHours(0, 0, 0, 0))) / MIN;
   const col = (qui) => couloirs(items.filter((x) => A.aLui(x, qui))).map(bloc).join('');
   return `<div class="ag" role="group" aria-label="La journée, heure par heure">
-    <div class="ag__tete"><button class="ag__plus" data-a="agd-plus" aria-label="Ajouter un créneau">${icone('plus')}</button><b class="ag__t--n">${h(sonNom().length > 10 ? 'Bébé' : sonNom())}</b><b class="ag__t--a">${h(p)}</b><b class="ag__t--b">${h(q)}</b></div>
+    <div class="ag__tete"><button class="ag__plus" data-a="agd-plus" aria-label="Ajouter un créneau">${icone('plus')}</button><b class="ag__t--n">${h(sonNom().length > 16 ? 'Bébé' : sonNom())}</b><b class="ag__t--a">${h(p)}</b><b class="ag__t--b">${h(q)}</b><small>Prévu</small><small>Réel</small></div>
     <div class="ag__corps" style="height:${y(zero + PLEIN)}px">
       ${Array.from({ length: 24 }, (_, i) => zero / 60 + i).filter((x) => (x < 24 ? x === zero / 60 || x % 2 === 0 : (x - 24) % 3 === 0)).map((x) => `<span class="ag__h ${x === 24 ? 'ag__h--minuit' : ''}" style="top:${y(x * 60)}px">${x % 24}&nbsp;h</span>`).join('')}
-      <div class="ag__c ag__c--n">${bebe(moments)}</div><div class="ag__c">${col(p)}</div><div class="ag__c">${col(q)}</div>
+      <div class="ag__c">${bebe(moments)}</div><div class="ag__c">${colonneReelle(k, y)}</div><div class="ag__c">${col(p)}</div><div class="ag__c">${col(q)}</div>
       ${k === jourActuel() ? `<i class="ag__la" style="top:${y(la)}px"></i>` : ''}
     </div></div>`;
 }
 
 const bilanDe = (lundi, qui) => { const t = A.semaine(lundi, qui), l = []; if (t.sport) l.push(`${s(t.sport.fois, 'séance')} de sport`); if (t.travail) l.push(`${A.long(t.travail.min)} de travail`); if (t.moi) l.push(`${A.long(t.moi.min)} pour soi`); if (t.google || t.rdv || t.autre) { const n = [t.google, t.rdv, t.autre].reduce((m, x) => m + (x?.fois || 0), 0); l.push(s(n, 'autre créneau', 'autres créneaux')); } return l.join(', '); };
 
+const bascule = () => `<div class="choix" role="group" aria-label="Que voir ?"><button data-a="agd-mode:jour" aria-pressed="${mode === 'jour'}">La journée</button><button data-a="agd-mode:evo" aria-pressed="${mode === 'evo'}">Son évolution</button></div>`;
 export function agenda() {
-  regler();
-  const k = jourVu(), auj = jourActuel(), lundi = A.lundiDe(k), { moments, jours } = A.habitudes(), { items, entiers } = A.pageDu(k), deA = `de ${A.heure(zero)} à ${A.heure(zero)}`, pris = A.tousPris(items), vide = !A.creneaux().length && !Object.keys(A.google().qui).length;
+  regler(); if (mode === 'evo') return bascule() + evolution(zero);
+  const k = jourVu(), auj = jourActuel(), lundi = A.lundiDe(k), { moments, jours } = A.habitudes(), { items, entiers } = A.pageDu(k), deA = `de ${A.heure(zero)} à ${A.heure(zero)}`, pris = A.tousPris(items);
   const relies = A.parents().filter((x) => A.adresse(x));
   const strip = Array.from({ length: 7 }, (_, i) => { const j = decaleCle(lundi, i), l = A.pageDu(j), tout = [...l.items, ...l.entiers]; return `<button data-a="agd-jour:${j}" aria-pressed="${j === k}" ${j === auj ? 'aria-current="date"' : ''} aria-label="${dateLongue(j)}"><small>${LETTRES[i]}</small><b>${deCle(j).getDate()}</b><span>${A.parents().map((x, n) => `<i class="${tout.some((y) => A.aLui(y, x)) ? `on-${n ? 'b' : 'a'}` : ''}"></i>`).join('')}</span></button>`; }).join('');
-  return `<section class="bloc"><div class="jour"><button class="rond" data-a="agd-jour:${decaleCle(k, -7)}" aria-label="Semaine précédente">${icone('gauche')}</button><div><h2>${maj(dateLongue(k))}</h2><p>${maj(k === auj ? `aujourd’hui, ${deA}` : deA)}</p></div><button class="rond" data-a="agd-jour:${decaleCle(k, 7)}" aria-label="Semaine suivante">${icone('chevron')}</button></div>
+  return `${bascule()}<section class="bloc"><div class="jour"><button class="rond" data-a="agd-jour:${decaleCle(k, -7)}" aria-label="Semaine précédente">${icone('gauche')}</button><div><h2>${maj(dateLongue(k))}</h2><p>${maj(k === auj ? `aujourd’hui, ${deA}` : deA)}</p></div><button class="rond" data-a="agd-jour:${decaleCle(k, 7)}" aria-label="Semaine suivante">${icone('chevron')}</button></div>
       <div class="sem" role="group" aria-label="Choisir un jour">${strip}</div></section>
-    ${vide ? `<section class="carte carte--soleil agd-idee"><h2>Une semaine qui suit ses dodos</h2><p>Le sport et le travail trouvent leur place pendant qu’elle dort. Vous gardez ce qui vous plaît.</p><button class="bouton bouton--plein bouton--large" data-a="agd-proposer">${icone('baguette')} Proposer ma semaine</button></section>` : ''}
     ${entiers.length ? `<div class="puces">${entiers.map((x) => `<button class="puce puce--${ton(x.qui)}" data-a="agd:${k}:${h(x.cle)}">${h(x.nom)}</button>`).join('')}</div>` : ''}
     ${pris.length ? `<p class="info">Vous êtes pris tous les deux ${pris.map((x) => `de ${A.heure(x.de)} à ${A.heure(x.a)}`).join(' et ')}. Qui garde ${h(sonNom())} ?</p>` : ''}
     ${page(k, moments, items)}
     <button class="bouton bouton--doux bouton--large" data-a="agd-plus">${icone('plus')} Ajouter un créneau</button>
-    <p class="petit">${jours ? `Ses tranches sont à leur heure habituelle, d’après ${jours > 1 ? `ses ${jours} derniers jours notés` : 'hier'}.` : 'Ses tranches sont à une heure moyenne pour son âge. Elles suivront son rythme dès que quelques jours seront notés.'} Jaune : éveillée. Violet : elle dort.</p>
+    <p class="petit">Prévu : ${jours ? `son rythme habituel, d’après ${jours > 1 ? `ses ${jours} derniers jours notés` : 'hier'}` : 'une heure moyenne pour son âge, en attendant quelques jours notés'}. Réel : ce que vous avez noté. Jaune : éveillée. Violet : elle dort.</p>
     ${A.parents().map((x) => [x, bilanDe(lundi, x)]).some(([, t]) => t) ? `<section class="bloc"><h2>La semaine en bref</h2><div class="carte"><dl class="brefs">${A.parents().map((x) => `<div><dt class="ag__t--${ton(x)}">${h(x)}</dt><dd>${bilanDe(lundi, x) || 'rien pour l’instant'}</dd></div>`).join('')}</dl></div></section>` : ''}
-    <div class="lignes">${vide ? '' : `<button class="ligne" data-a="agd-proposer">${icone('baguette')}<span><b>Proposer ma semaine</b><small>Recalculée sur son rythme du moment</small></span>${icone('chevron', 'ico--p')}</button>`}
+    <div class="lignes"><button class="ligne" data-a="agd-proposer">${icone('baguette')}<span><b>Proposer ma semaine</b><small>Recalculée sur son rythme du moment</small></span>${icone('chevron', 'ico--p')}</button>
       <button class="ligne" data-a="agd-relier">${icone('calendrier')}<span><b>Google Agenda</b><small>${relies.length ? `Relié pour ${h(relies.join(' et '))}` : 'Voir ici vos agendas, à tous les deux'}</small></span>${icone('chevron', 'ico--p')}</button></div>`;
 }
 
@@ -87,7 +90,7 @@ export function agenda() {
 export function agendaDuJour() {
   const auj = jourActuel(), t = (Date.now() - new Date(deCle(auj).setHours(0, 0, 0, 0))) / MIN, { items } = A.pageDu(auj), suite = items.filter((x) => x.a > t);
   const rien = !items.length && !A.creneaux().length && !Object.keys(A.google().qui).length;
-  const mot = rien ? 'Caler sport et travail sur ses dodos' : suite.length ? suite.slice(0, 2).map((x) => `${h(x.nom)}, ${x.de <= t ? `jusqu’à ${A.heure(x.a)}` : A.heure(x.debut)} (${h(pour(x.qui).toLowerCase() === 'vous deux' ? 'à deux' : x.qui)})`).join('<br>') : 'Plus rien aujourd’hui';
+  const mot = rien ? `La journée de ${h(sonNom())}, et la vôtre à côté` : suite.length ? suite.slice(0, 2).map((x) => `${h(x.nom)}, ${x.de <= t ? `jusqu’à ${A.heure(x.a)}` : A.heure(x.debut)} (${h(pour(x.qui).toLowerCase() === 'vous deux' ? 'à deux' : x.qui)})`).join('<br>') : 'Plus rien aujourd’hui';
   return `<button class="ligne ligne--carte" data-a="agenda">${icone('calendrier')}<span><b>Agenda</b><small>${mot}</small></span>${icone('chevron', 'ico--p')}</button>`;
 }
 

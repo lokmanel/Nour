@@ -17,6 +17,7 @@ import { journeeEnTranches, trancheDe } from './tranches.js';
 import { rituels, cocher, editerRituel, editerTexte } from './vues/rituels.js';
 import { eveil, dateRdv, editerPremiere } from './vues/eveil.js';
 import * as agd from './vues/agenda.js';
+import { voirJusqua, suivre } from './vues/reel.js';
 import { surAgenda, rafraichir } from './agenda.js';
 import { reglages, inviter, etatSync, lireLocal } from './vues/reglages.js';
 import { bienvenue, installerIci, surInstallable } from './vues/bienvenue.js';
@@ -121,8 +122,10 @@ const gestes = {
   graph: (c, k) => { ui.graph[c] = k; rendre(); }, rituel: (k) => { ui.rituel = k; rendre(true); },
   cocher: (q, i) => { const r = cible.getBoundingClientRect(), fini = cocher(q, +i); paillettes(r.left + 26, r.top + r.height / 2, 12, { vitesse: 120 }); if (fini) transformation({ look: look(), titre: { matin: 'Bonjour, petite fée', soir: 'Rituel accompli' }[q], texte: { matin: 'La journée peut commencer.', soir: 'Chut… elle s’endort dans sa poussière d’étoiles.' }[q] }); },
   'editer-rituel': editerRituel, texte: editerTexte, partie: (k) => { ui.partie = k; rendre(true); }, etape: (d) => { ui.etape = +d; rendre(); },
-  agenda: () => { agd.voir(null); aller('eveil', 'agenda'); rafraichir(); }, 'agd-jour': (k) => { agd.voir(k); rendre(); }, 'agd-plus': () => agd.editer(), 'agd-proposer': () => agd.proposer(), 'agd-relier': () => agd.relier(),
-  'agd-moment': (i) => agd.moment(+i), agd: (k, ...id) => agd.detail(k, id.join(':'), { rdv: dateRdv }),
+  agenda: () => { agd.montrer('jour'); agd.voir(null); aller('eveil', 'agenda'); rafraichir(); }, 'agd-jour': (k) => { agd.voir(k); rendre(); }, 'agd-plus': () => agd.editer(), 'agd-proposer': () => agd.proposer(), 'agd-relier': () => agd.relier(),
+  'agd-moment': (i) => agd.moment(+i), 'agd-mode': (m) => { agd.montrer(m); rendre(); }, 'agd-evo': (k) => { voirJusqua(k); rendre(); }, 'agd-suivre': (i) => { suivre(+i); rendre(); },
+  'agd-ouvrir': (k) => { agd.montrer('jour'); agd.voir(k); rendre(true); scrollTo(0, 0); }, 'agd-reel': (k, ...id) => { const j = journeeEnTranches(k), l = j.lignes.find((x) => x.id === id.join(':')); if (l) ouvrirTranche(l, j); },
+  evolution: () => { agd.montrer('evo'); aller('eveil', 'agenda'); }, agd: (k, ...id) => agd.detail(k, id.join(':'), { rdv: dateRdv }),
   'rdv-date': dateRdv,
   'rdv-fait': (id) => { const f = store.lireFiche(`rdv-${id}`) || {}; if (!f.fait) paillettesSur(cible, 18); store.poser(`rdv-${id}`, { quand: f.quand, fait: f.fait ? undefined : 1 }); },
   premiere: (id) => editerPremiere(id, (nom) => transformation({ look: look(), titre: h(nom), texte: 'Un souvenir de plus dans ses étoiles.' })),

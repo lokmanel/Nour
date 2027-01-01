@@ -27,6 +27,7 @@ export function rythme(ui) {
       ${colonnes({ titre: 'Lait par jour', jours: sem, val: (x) => x.ml, dire: (v) => `${nb(v)} ml`, ton: 'rose', cle: 'lait', choisi: ui.graph?.lait || auj, repere: reperesLait()[0], echelle: 800, unite: (g) => g })}
       ${colonnes({ titre: 'Sommeil par jour', jours: sem, val: (x) => x.dodo / HEURE, dire: (v) => duree(v * HEURE), ton: 'violet', cle: 'dodo', choisi: ui.graph?.dodo || auj, echelle: 16, unite: (g) => `${g} h` })}</div>
     <section class="bloc"><h2>Jour par jour</h2><div class="lignes">${[...sem].reverse().filter((x) => x.liste.length).map((x) => `<button class="ligne" data-a="jour:${x.k}"><span><b>${x.k === auj ? 'Aujourd’hui' : deCle(x.k).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' }).replace(/^./, (c) => c.toUpperCase())}</b><small>${nb(x.ml)} ml, ${duree(x.dodo)} de sommeil, ${s(x.couches, 'couche')}</small></span>${icone('chevron', 'ico--p')}</button>`).join('')}</div></section>
+    <div class="lignes"><button class="ligne" data-a="evolution">${icone('dodo')}<span><b>Ses éveils et ses dodos</b><small>Tranche par tranche, jour après jour</small></span>${icone('chevron', 'ico--p')}</button></div>
     ${obs.length ? `<section class="bloc"><h2>Ce que disent vos notes</h2><div class="carte carte--soleil"><ul class="liste">${obs.map((o) => `<li>${o}</li>`).join('')}</ul></div></section>` : ''}
     <button class="bouton bouton--contour bouton--large" data-a="medecin">${icone('partage')} Résumé pour le pédiatre</button>`;
 }

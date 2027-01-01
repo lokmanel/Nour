@@ -20,6 +20,8 @@ Un réveil noté par erreur se rattrape sans limite de temps : « Elle dort enco
 
 Dans Éveil, l'agenda pose la journée de chaque parent à côté de celle de bébé. Ses tranches y sont à leur heure habituelle (médiane des 7 derniers jours notés, ou une heure moyenne pour son âge au début). C'est le seul endroit de l'app où une heure habituelle s'affiche. Une page va de 7 h à 7 h, nuit comprise, comme la journée de l'accueil.
 
+- À côté du prévu, la colonne « Réel » pose ce que vous avez noté, tranche par tranche, avec la durée de son éveil et de son dodo. La toucher ouvre la tranche.
+- « Son évolution » met 7 jours côte à côte, pour une tranche ou toute la journée, avec la moyenne et l'écart avec les 7 jours d'avant. Un dodo oublié n'est jamais deviné et ne compte pas.
 - On y ajoute un créneau (sport, travail, temps pour soi…) en touchant une tranche ou en donnant une heure, chaque semaine ou une seule fois.
 - « Proposer ma semaine » range le sport et le travail dans ses dodos, et garde une heure par jour pour l'autre parent. Rien n'est enregistré avant validation.
 - « Mettre dans Google Agenda » ouvre Google avec le créneau rempli. Une fois relu par le robot, ce créneau vit dans Google et l'app lâche sa copie.
@@ -58,6 +60,7 @@ L'app est en ligne : https://lokmanel.github.io/Nour/
 | l'allure d'une tranche et la baguette | `js/vues/tranche.js` |
 | l'agenda : calculs et liens Google | `js/agenda.js`, `js/ics.js` |
 | l'agenda : l'écran | `js/vues/agenda.js` |
+| le réel et son évolution | `js/reel.js`, `js/vues/reel.js` |
 | une fée, une coiffure, des ailes | `js/fees.js` |
 | les couleurs, la mise en page | `css/app.css` |
 | les animations | `css/fees.css`, `js/magie.js` |
@@ -80,6 +83,10 @@ TZ=Europe/Paris node tests/tranches.mjs
 
 ```bash
 TZ=Europe/Paris node tests/agenda.mjs
+```
+
+```bash
+TZ=Europe/Paris node tests/reel.mjs
 ```
 
 ```bash
